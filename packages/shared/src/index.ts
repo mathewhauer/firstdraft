@@ -69,6 +69,26 @@ export interface SaveFileResponse {
   savedAt: string;
 }
 
+export interface CreateEntryRequest {
+  path: string;
+  type: "file" | "directory";
+  content?: string;
+}
+
+export interface RenameEntryRequest {
+  from: string;
+  to: string;
+}
+
+export interface BibEntry {
+  key: string;
+  type: string;
+  title?: string;
+  author?: string;
+  year?: string;
+  sourceFile: string;
+}
+
 export interface ProjectFileEntry {
   path: string;
   name: string;
@@ -172,6 +192,9 @@ export interface StorageAdapter {
   readTextFile(relativePath: string): Promise<string>;
   readBinaryFile(relativePath: string): Promise<Uint8Array>;
   writeTextFile(relativePath: string, content: string): Promise<void>;
+  createDirectory(relativePath: string): Promise<void>;
+  deleteEntry(relativePath: string): Promise<void>;
+  renameEntry(fromPath: string, toPath: string): Promise<void>;
 }
 
 export interface ExecutionAdapter {

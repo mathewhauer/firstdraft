@@ -35,10 +35,10 @@ vellum.config.json
 __pycache__/
 *.pyc
 .venv/
-sample-project/MainText.pdf
-sample-project/MainText.html
-sample-project/MainText.docx
-sample-project/MainText.tex
+sample-project/*.pdf
+sample-project/*.html
+sample-project/*.docx
+sample-project/*.tex
 
 # OS & editor junk
 .DS_Store

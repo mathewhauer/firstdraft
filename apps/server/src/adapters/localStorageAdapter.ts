@@ -121,4 +121,47 @@ export class LocalStorageAdapter implements StorageAdapter {
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, content, "utf8");
   }
+
+  public async createDirectory(relativePath: string): Promise<void> {
+    const target = this.resolveSafePath(relativePath);
+    if (target === this.rootDir) {
+      throw new Error("Cannot recreate project root directory");
+    }
+    await fs.mkdir(target, { recursive: true });
+  }
+
+  public async deleteEntry(relativePath: string): Promise<void> {
+    const target = this.resolveSafePath(relativePath);
+    if (target === this.rootDir) {
+      throw new Error("Refusing to delete project root directory");
+    }
+    await fs.rm(target, { recursive: true, force: false });
+  }
+
+  public async renameEntry(fromPath: string, toPath: string): Promise<void> {
+    const fromTarget = this.resolveSafePath(fromPath);
+    const toTarget = this.resolveSafePath(toPath);
+    if (fromTarget === this.rootDir || toTarget === this.rootDir) {
+      throw new Error("Refusing to rename project root directory");
+    }
+    await fs.mkdir(path.dirname(toTarget), { recursive: true });
+    await fs.rename(fromTarget, toTarget);
+  }
+
+  public async collectSourceFiles(): Promise<Record<string, Uint8Array>> {
+    const files: Record<string, Uint8Array> = {};
+    const walk = async (entries: ProjectFileEntry[]) => {
+      for (const entry of entries) {
+        if (entry.type === "directory" && entry.children) {
+          await walk(entry.children);
+        } else if (entry.type === "file") {
+          const buf = await this.readBinaryFile(entry.path);
+          files[entry.path] = new Uint8Array(buf);
+        }
+      }
+    };
+    const tree = await this.listFiles();
+    await walk(tree);
+    return files;
+  }
 }

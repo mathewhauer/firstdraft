@@ -1,9 +1,14 @@
 import path from "node:path";
 import cors from "@fastify/cors";
 import Fastify from "fastify";
+import { zipSync } from "fflate";
 import type {
+  BibEntry,
+  CreateEntryRequest,
   HealthResponse,
+  ProjectFileEntry,
   ProjectSummaryResponse,
+  RenameEntryRequest,
   RenderFormat,
   RenderRequest,
   SaveFileRequest,
@@ -186,6 +191,129 @@ app.get<{ Querystring: { path?: string; download?: string } }>(
     }
   }
 );
+
+function parseBibTeX(content: string, sourceFile: string): BibEntry[] {
+  const entries: BibEntry[] = [];
+  const headerRegex = /@([a-zA-Z]+)\s*\{\s*([^,\s]+)\s*,/g;
+  const matches = [...content.matchAll(headerRegex)];
+
+  for (let i = 0; i < matches.length; i += 1) {
+    const current = matches[i];
+    if (!current || current.index === undefined) continue;
+    const type = (current[1] ?? "misc").toLowerCase();
+    const key = (current[2] ?? "").trim();
+    if (!key || type === "comment" || type === "preamble" || type === "string") continue;
+
+    const startIdx = current.index + current[0].length;
+    const endIdx = matches[i + 1]?.index ?? content.length;
+    const body = content.slice(startIdx, endIdx);
+
+    const extractField = (field: string): string | undefined => {
+      const re = new RegExp(`\\b${field}\\s*=\\s*(?:\\{([^{}]*(?:\\{[^{}]*\\}[^{}]*)*)\\}|"([^"]*)"|(\\d+))`, "i");
+      const m = body.match(re);
+      const raw = m?.[1] ?? m?.[2] ?? m?.[3];
+      return raw ? raw.replace(/[{}]/g, "").replace(/\s+/g, " ").trim() : undefined;
+    };
+
+    entries.push({
+      key,
+      type,
+      title: extractField("title"),
+      author: extractField("author"),
+      year: extractField("year"),
+      sourceFile,
+    });
+  }
+
+  return entries;
+}
+
+function flattenFilePaths(entries: ProjectFileEntry[]): string[] {
+  const out: string[] = [];
+  for (const entry of entries) {
+    if (entry.type === "file") {
+      out.push(entry.path);
+    } else if (entry.children) {
+      out.push(...flattenFilePaths(entry.children));
+    }
+  }
+  return out;
+}
+
+app.post<{ Body: CreateEntryRequest }>("/api/project/entry", async (request, reply) => {
+  const body = request.body;
+  if (!body || typeof body.path !== "string" || !body.path.trim()) {
+    return reply.status(400).send({ error: "Missing required path" });
+  }
+  try {
+    if (body.type === "directory") {
+      await storage.createDirectory(body.path.trim());
+    } else {
+      await storage.writeTextFile(body.path.trim(), body.content ?? "");
+    }
+    const files = await storage.listFiles();
+    return { ok: true, path: body.path.trim(), files };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Failed to create entry";
+    return reply.status(400).send({ error: message });
+  }
+});
+
+app.patch<{ Body: RenameEntryRequest }>("/api/project/entry", async (request, reply) => {
+  const body = request.body;
+  if (!body || typeof body.from !== "string" || typeof body.to !== "string") {
+    return reply.status(400).send({ error: "Missing required from/to paths" });
+  }
+  try {
+    await storage.renameEntry(body.from.trim(), body.to.trim());
+    const files = await storage.listFiles();
+    return { ok: true, from: body.from.trim(), to: body.to.trim(), files };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Failed to rename entry";
+    return reply.status(400).send({ error: message });
+  }
+});
+
+app.delete<{ Querystring: { path?: string } }>("/api/project/entry", async (request, reply) => {
+  const relPath = request.query.path;
+  if (!relPath) {
+    return reply.status(400).send({ error: "Missing required query parameter: path" });
+  }
+  try {
+    await storage.deleteEntry(relPath);
+    const files = await storage.listFiles();
+    return { ok: true, path: relPath, files };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Failed to delete entry";
+    return reply.status(400).send({ error: message });
+  }
+});
+
+app.get("/api/project/bib", async (): Promise<{ entries: BibEntry[] }> => {
+  const tree = await storage.listFiles();
+  const bibFiles = flattenFilePaths(tree).filter((p) => p.toLowerCase().endsWith(".bib"));
+  const allEntries: BibEntry[] = [];
+  for (const bibPath of bibFiles) {
+    try {
+      const content = await storage.readTextFile(bibPath);
+      allEntries.push(...parseBibTeX(content, bibPath));
+    } catch {
+      // Ignore unreadable bib files
+    }
+  }
+  return { entries: allEntries };
+});
+
+app.get("/api/project/export-zip", async (_request, reply) => {
+  const sourceFiles = await storage.collectSourceFiles();
+  const zipped = zipSync(sourceFiles, { level: 6 });
+  const zipName = `${path.basename(config.projectDir)}.zip`;
+  return reply
+    .header("Content-Type", "application/zip")
+    .header("Content-Disposition", `attachment; filename="${zipName}"`)
+    .header("Cache-Control", "no-store")
+    .send(Buffer.from(zipped));
+});
 
 app.post<{ Params: { runtime: string } }>("/api/smoke-test/:runtime", async (request, reply) => {
   const runtime = request.params.runtime;
