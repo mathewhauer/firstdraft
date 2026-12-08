@@ -990,6 +990,105 @@ body {
   background: #ffffff;
 }
 
+/* Custom PDF.js Canvas Viewer (Overleaf-style, zero browser sidebar) */
+.pdf-viewer-root {
+  flex: 1 1 0;
+  min-block-size: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-pdf-stage);
+}
+
+.pdf-scroll-area {
+  flex: 1 1 0;
+  min-block-size: 0;
+  overflow: auto;
+  padding: 1.25rem 1.25rem 3.75rem;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.pdf-pages-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.pdf-page-sheet {
+  background: #ffffff;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 35%);
+  border-radius: 2px;
+  line-height: 0;
+}
+
+.pdf-page-canvas {
+  display: block;
+}
+
+.pdf-loading-label {
+  color: #e2e8f0;
+  font-size: 13px;
+  text-align: center;
+  padding-block: 3rem;
+}
+
+.pdf-floating-controls {
+  position: absolute;
+  inset-block-end: 0.9rem;
+  inset-inline-end: 1.1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgb(15 23 42 / 86%);
+  color: #f8fafc;
+  border: 1px solid rgb(255 255 255 / 14%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 32%);
+  backdrop-filter: blur(6px);
+}
+
+.pdf-page-counter {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding-inline: 0.45rem;
+  color: #cbd5e1;
+}
+
+.pdf-pill-sep {
+  inline-size: 1px;
+  block-size: 16px;
+  background: rgb(255 255 255 / 18%);
+  margin-inline: 2px;
+}
+
+.pdf-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 26px;
+  min-block-size: 26px;
+  padding-inline: 0.35rem;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #f8fafc;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pdf-pill-btn:hover {
+  background: rgb(255 255 255 / 15%);
+}
+
+.pdf-pill-pct {
+  min-inline-size: 40px;
+}
+
 .ol-pdf-empty {
   margin: auto;
   max-inline-size: 24rem;

@@ -54,6 +54,7 @@ import type {
   ToolchainInfo,
 } from "@vellum/shared";
 import { CodeEditor, type CodeEditorHandle } from "./components/CodeEditor";
+import { PdfViewer } from "./components/PdfViewer";
 import { VisualPreview } from "./components/VisualPreview";
 import { useColorScheme, type ColorSchemePreference } from "./hooks/useColorScheme";
 import { computeDocumentStats, parseDocumentOutline } from "./utils/outline";
@@ -1329,12 +1330,7 @@ export function App() {
                     )}
                   </div>
                 ) : pdfUrl ? (
-                  <iframe
-                    key={pdfUrl}
-                    title={`Compiled PDF preview for ${pdfFileName ?? renderTarget}`}
-                    src={pdfUrl}
-                    className="ol-pdf-frame"
-                  />
+                  <PdfViewer url={pdfUrl} fileName={pdfFileName ?? renderTarget} />
                 ) : (
                   <div className="ol-pdf-empty">
                     <h2>No PDF Compiled Yet</h2>
