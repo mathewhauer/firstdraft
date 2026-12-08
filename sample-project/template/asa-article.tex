@@ -1,7 +1,6 @@
 % !TeX program = pdfLaTeX
 % Vellum Academic Manuscript Template (ASA / JASA rticles::asa_article typesetting)
 \documentclass[12pt]{article}
-\usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath}
 \usepackage{amsfonts}
@@ -62,10 +61,14 @@ $endfor$
 {
   \title{\bf $title$}
   \author{%
-$for(authors)$$authors.name$$if(authors.thanks)$\thanks{$authors.thanks$}$endif$ \\%
-$if(authors.affiliation)$$authors.affiliation$ \\%
+$if(by-author)$%
+$for(by-author)$$it.name.literal$$if(it.metadata.thanks)$\thanks{$it.metadata.thanks$}$endif$ \\%
+$if(it.affiliations)$$for(it.affiliations)$$it.name$$sep$, $endfor$ \\%
 $endif$$sep$and \\%
-$endfor$}%
+$endfor$%
+$else$%
+$for(authors)$$it.name.literal$$sep$ \\ and \\ $endfor$%
+$endif$}%
   \date{$if(date)$$date$$endif$}
   \maketitle
 } \fi
