@@ -37,6 +37,38 @@ export interface SmokeTestResult {
   durationMs: number;
 }
 
+export type RenderFormat = "pdf" | "typst" | "html" | "docx";
+
+export interface RenderRequest {
+  file?: string;
+  format?: RenderFormat;
+}
+
+export interface RenderResult {
+  ok: boolean;
+  file: string;
+  format: RenderFormat;
+  outputFile: string | null;
+  outputUrl: string | null;
+  revision: number;
+  durationMs: number;
+  command: string;
+  stdout: string;
+  stderr: string;
+  timestamp: string;
+}
+
+export interface SaveFileRequest {
+  path: string;
+  content: string;
+}
+
+export interface SaveFileResponse {
+  ok: boolean;
+  path: string;
+  savedAt: string;
+}
+
 export interface ProjectFileEntry {
   path: string;
   name: string;
@@ -49,6 +81,7 @@ export interface ProjectSummaryResponse {
   projectDir: string;
   name: string;
   entryFile: string | null;
+  existingPdf: string | null;
   files: ProjectFileEntry[];
 }
 
@@ -135,11 +168,14 @@ export interface VellumConfig {
 export interface StorageAdapter {
   readonly rootDir: string;
   listFiles(): Promise<ProjectFileEntry[]>;
+  exists(relativePath: string): Promise<boolean>;
   readTextFile(relativePath: string): Promise<string>;
+  readBinaryFile(relativePath: string): Promise<Uint8Array>;
   writeTextFile(relativePath: string, content: string): Promise<void>;
 }
 
 export interface ExecutionAdapter {
   detectToolchains(): Promise<HealthResponse["toolchains"]>;
   runSmokeTest(runtime: SmokeRuntime): Promise<SmokeTestResult>;
+  renderDocument(options: { file: string; format: RenderFormat }): Promise<RenderResult>;
 }

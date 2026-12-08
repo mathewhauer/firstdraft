@@ -6,6 +6,8 @@ import { promisify } from "node:util";
 import type {
   ExecutionAdapter,
   HealthResponse,
+  RenderFormat,
+  RenderResult,
   SmokeRuntime,
   SmokeTestResult,
   ToolchainInfo,
@@ -24,14 +26,15 @@ interface ExecOutcome {
 async function runCommand(
   binary: string,
   args: string[],
-  options?: { cwd?: string; timeoutMs?: number }
+  options?: { cwd?: string; timeoutMs?: number; env?: NodeJS.ProcessEnv }
 ): Promise<ExecOutcome> {
   try {
     const { stdout, stderr } = await execFileAsync(binary, args, {
       cwd: options?.cwd,
+      env: options?.env ?? process.env,
       timeout: options?.timeoutMs ?? 10_000,
       windowsHide: true,
-      maxBuffer: 2 * 1024 * 1024,
+      maxBuffer: 8 * 1024 * 1024,
     });
     return {
       ok: true,
@@ -237,12 +240,18 @@ function collectCandidates(
 
 export class LocalProcessAdapter implements ExecutionAdapter {
   private readonly config: ResolvedServerConfig;
+  private cachedToolchains: HealthResponse["toolchains"] | null = null;
+  private renderRevision = 0;
 
   constructor(config: ResolvedServerConfig) {
     this.config = config;
   }
 
-  public async detectToolchains(): Promise<HealthResponse["toolchains"]> {
+  public async detectToolchains(forceRefresh = false): Promise<HealthResponse["toolchains"]> {
+    if (this.cachedToolchains && !forceRefresh) {
+      return this.cachedToolchains;
+    }
+
     const [r, quarto, uv] = await Promise.all([
       this.detectR(),
       this.detectQuarto(),
@@ -254,7 +263,8 @@ export class LocalProcessAdapter implements ExecutionAdapter {
       this.detectLatex(quarto),
     ]);
 
-    return { r, quarto, python, uv, latex };
+    this.cachedToolchains = { r, quarto, python, uv, latex };
+    return this.cachedToolchains;
   }
 
   private async detectR(): Promise<ToolchainInfo> {
@@ -532,6 +542,145 @@ export class LocalProcessAdapter implements ExecutionAdapter {
       stdout: "",
       stderr: pythonToolchain.notes ?? "Python not found",
       durationMs: Math.round(performance.now() - start),
+    };
+  }
+
+  private buildExecutionEnv(toolchains: HealthResponse["toolchains"]): NodeJS.ProcessEnv {
+    const extraDirs: string[] = [];
+    const candidates = [
+      toolchains.quarto.path,
+      toolchains.r.path,
+      toolchains.latex.path,
+      toolchains.python.path,
+      toolchains.uv.path,
+    ];
+
+    for (const binPath of candidates) {
+      if (binPath && fileExists(binPath)) {
+        const dir = path.dirname(binPath);
+        if (!extraDirs.includes(dir)) {
+          extraDirs.push(dir);
+        }
+      }
+    }
+
+    const currentPath = process.env.PATH ?? process.env.Path ?? "";
+    const mergedPath =
+      extraDirs.length > 0 ? `${extraDirs.join(path.delimiter)}${path.delimiter}${currentPath}` : currentPath;
+
+    return {
+      ...process.env,
+      PATH: mergedPath,
+      Path: mergedPath,
+    };
+  }
+
+  public async renderDocument(options: {
+    file: string;
+    format: RenderFormat;
+  }): Promise<RenderResult> {
+    const start = performance.now();
+    const { file, format } = options;
+    const normalizedRel = file.replace(/\\/g, "/").replace(/^\/+/, "");
+    const resolvedInput = path.resolve(this.config.projectDir, normalizedRel);
+    const relativeCheck = path.relative(this.config.projectDir, resolvedInput);
+
+    if (relativeCheck.startsWith("..") || path.isAbsolute(relativeCheck)) {
+      return {
+        ok: false,
+        file: normalizedRel,
+        format,
+        outputFile: null,
+        outputUrl: null,
+        revision: this.renderRevision,
+        durationMs: Math.round(performance.now() - start),
+        command: "",
+        stdout: "",
+        stderr: `Refusing to render file outside project directory: ${file}`,
+        timestamp: new Date().toISOString(),
+      };
+    }
+
+    if (!fileExists(resolvedInput)) {
+      return {
+        ok: false,
+        file: normalizedRel,
+        format,
+        outputFile: null,
+        outputUrl: null,
+        revision: this.renderRevision,
+        durationMs: Math.round(performance.now() - start),
+        command: "",
+        stdout: "",
+        stderr: `Source file not found: ${normalizedRel}`,
+        timestamp: new Date().toISOString(),
+      };
+    }
+
+    const toolchains = await this.detectToolchains();
+    if (!toolchains.quarto.available || !toolchains.quarto.path) {
+      return {
+        ok: false,
+        file: normalizedRel,
+        format,
+        outputFile: null,
+        outputUrl: null,
+        revision: this.renderRevision,
+        durationMs: Math.round(performance.now() - start),
+        command: "quarto render",
+        stdout: "",
+        stderr: toolchains.quarto.notes ?? "Quarto CLI not found.",
+        timestamp: new Date().toISOString(),
+      };
+    }
+
+    const args = ["render", normalizedRel, "--to", format];
+    const command = `${toolchains.quarto.path} ${args.join(" ")}`;
+    const env = this.buildExecutionEnv(toolchains);
+
+    const outcome = await runCommand(toolchains.quarto.path, args, {
+      cwd: this.config.projectDir,
+      env,
+      timeoutMs: 120_000,
+    });
+
+    const outExt = format === "typst" || format === "pdf" ? ".pdf" : `.${format}`;
+    const parsed = path.parse(normalizedRel);
+    const expectedOutput = parsed.dir
+      ? `${parsed.dir}/${parsed.name}${outExt}`
+      : `${parsed.name}${outExt}`;
+    const expectedAbs = path.resolve(this.config.projectDir, expectedOutput);
+    const outputExists = fileExists(expectedAbs);
+
+    if (outcome.ok && outputExists) {
+      this.renderRevision += 1;
+      return {
+        ok: true,
+        file: normalizedRel,
+        format,
+        outputFile: expectedOutput,
+        outputUrl: `/api/project/output?path=${encodeURIComponent(expectedOutput)}&rev=${this.renderRevision}`,
+        revision: this.renderRevision,
+        durationMs: Math.round(performance.now() - start),
+        command,
+        stdout: outcome.stdout,
+        stderr: outcome.stderr,
+        timestamp: new Date().toISOString(),
+      };
+    }
+
+    return {
+      ok: false,
+      file: normalizedRel,
+      format,
+      outputFile: outputExists ? expectedOutput : null,
+      outputUrl: null,
+      revision: this.renderRevision,
+      durationMs: Math.round(performance.now() - start),
+      command,
+      stdout: outcome.stdout,
+      stderr: outcome.stderr || "Quarto render finished without producing the expected output file.",
+      timestamp: new Date().toISOString(),
     };
   }
 }

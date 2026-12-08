@@ -1,7 +1,15 @@
 import path from "node:path";
 import cors from "@fastify/cors";
 import Fastify from "fastify";
-import type { HealthResponse, ProjectSummaryResponse, SmokeRuntime } from "@vellum/shared";
+import type {
+  HealthResponse,
+  ProjectSummaryResponse,
+  RenderFormat,
+  RenderRequest,
+  SaveFileRequest,
+  SaveFileResponse,
+  SmokeRuntime,
+} from "@vellum/shared";
 import { LocalProcessAdapter } from "./adapters/localProcessAdapter.js";
 import { LocalStorageAdapter } from "./adapters/localStorageAdapter.js";
 import { loadServerConfig } from "./config.js";
@@ -39,8 +47,9 @@ app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string
   done(null, typeof body === "string" ? body : "");
 });
 
-app.get("/api/health", async (): Promise<HealthResponse> => {
-  const toolchains = await executor.detectToolchains();
+app.get<{ Querystring: { refresh?: string } }>("/api/health", async (request): Promise<HealthResponse> => {
+  const forceRefresh = request.query.refresh === "1" || request.query.refresh === "true";
+  const toolchains = await executor.detectToolchains(forceRefresh);
   const coreReady = toolchains.r.available && toolchains.quarto.available;
 
   return {
@@ -68,10 +77,20 @@ app.get("/api/project", async (): Promise<ProjectSummaryResponse> => {
     files.find((f) => f.type === "file" && f.name.endsWith(".qmd"))?.path ??
     null;
 
+  let existingPdf: string | null = null;
+  if (entryFile) {
+    const parsed = path.parse(entryFile);
+    const pdfCandidate = parsed.dir ? `${parsed.dir}/${parsed.name}.pdf` : `${parsed.name}.pdf`;
+    if (await storage.exists(pdfCandidate)) {
+      existingPdf = pdfCandidate;
+    }
+  }
+
   return {
     projectDir: config.projectDir,
     name: path.basename(config.projectDir),
     entryFile,
+    existingPdf,
     files,
   };
 });
@@ -89,6 +108,84 @@ app.get<{ Querystring: { path?: string } }>("/api/project/file", async (request,
     return reply.status(404).send({ error: message });
   }
 });
+
+app.put<{ Body: SaveFileRequest }>("/api/project/file", async (request, reply): Promise<SaveFileResponse> => {
+  const body = request.body;
+  if (!body || typeof body.path !== "string" || typeof body.content !== "string") {
+    return reply.status(400).send({ ok: false, path: "", savedAt: new Date().toISOString() });
+  }
+  try {
+    await storage.writeTextFile(body.path, body.content);
+    return {
+      ok: true,
+      path: body.path,
+      savedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Failed to save file";
+    return reply.status(400).send({ ok: false, path: body.path, savedAt: message });
+  }
+});
+
+const VALID_FORMATS = new Set<RenderFormat>(["pdf", "typst", "html", "docx"]);
+
+app.post<{ Body: RenderRequest }>("/api/render", async (request, reply) => {
+  const body = request.body ?? {};
+  const format: RenderFormat =
+    body.format && VALID_FORMATS.has(body.format) ? body.format : "pdf";
+
+  let file = body.file;
+  if (!file) {
+    const files = await storage.listFiles();
+    file =
+      files.find((f) => f.type === "file" && f.name === "MainText.qmd")?.path ??
+      files.find((f) => f.type === "file" && f.name.endsWith(".qmd"))?.path;
+  }
+
+  if (!file) {
+    return reply.status(400).send({ error: "No .qmd file specified or found in project." });
+  }
+
+  return executor.renderDocument({ file, format });
+});
+
+const OUTPUT_MIME_TYPES: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".html": "text/html; charset=utf-8",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+};
+
+app.get<{ Querystring: { path?: string; download?: string } }>(
+  "/api/project/output",
+  async (request, reply) => {
+    const relPath = request.query.path;
+    if (!relPath) {
+      return reply.status(400).send({ error: "Missing required query parameter: path" });
+    }
+
+    try {
+      const data = await storage.readBinaryFile(relPath);
+      const ext = path.extname(relPath).toLowerCase();
+      const mime = OUTPUT_MIME_TYPES[ext] ?? "application/octet-stream";
+      const fileName = path.basename(relPath);
+      const disposition =
+        request.query.download === "1"
+          ? `attachment; filename="${fileName}"`
+          : `inline; filename="${fileName}"`;
+
+      return reply
+        .header("Content-Type", mime)
+        .header("Content-Disposition", disposition)
+        .header("Cache-Control", "no-store")
+        .send(data);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Output file not found";
+      return reply.status(404).send({ error: message });
+    }
+  }
+);
 
 app.post<{ Params: { runtime: string } }>("/api/smoke-test/:runtime", async (request, reply) => {
   const runtime = request.params.runtime;

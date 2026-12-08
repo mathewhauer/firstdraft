@@ -18,6 +18,8 @@ vellum.config.json
 **/.vellum/
 
 # Quarto / R / Python generated artifacts
+.quarto/
+**/.quarto/
 *_files/
 *_cache/
 *.aux

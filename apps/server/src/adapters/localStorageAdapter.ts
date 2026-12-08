@@ -4,6 +4,7 @@ import type { ProjectFileEntry, StorageAdapter } from "@vellum/shared";
 
 const IGNORED_NAMES = new Set([
   ".git",
+  ".quarto",
   ".vellum",
   "node_modules",
   ".Rproj.user",
@@ -11,9 +12,23 @@ const IGNORED_NAMES = new Set([
   ".venv",
 ]);
 
+const IGNORED_EXTENSIONS = new Set([
+  ".aux",
+  ".log",
+  ".out",
+  ".toc",
+  ".fls",
+  ".fdb_latexmk",
+  ".gz",
+  ".pdf",
+]);
+
 function isIgnored(name: string): boolean {
   if (IGNORED_NAMES.has(name)) return true;
   if (name.endsWith("_files") || name.endsWith("_cache")) return true;
+  if (name.endsWith(".synctex.gz")) return true;
+  const ext = path.extname(name).toLowerCase();
+  if (IGNORED_EXTENSIONS.has(ext)) return true;
   return false;
 }
 
@@ -81,9 +96,24 @@ export class LocalStorageAdapter implements StorageAdapter {
     return results;
   }
 
+  public async exists(relativePath: string): Promise<boolean> {
+    try {
+      const target = this.resolveSafePath(relativePath);
+      const stat = await fs.stat(target);
+      return stat.isFile();
+    } catch {
+      return false;
+    }
+  }
+
   public async readTextFile(relativePath: string): Promise<string> {
     const target = this.resolveSafePath(relativePath);
     return fs.readFile(target, "utf8");
+  }
+
+  public async readBinaryFile(relativePath: string): Promise<Buffer> {
+    const target = this.resolveSafePath(relativePath);
+    return fs.readFile(target);
   }
 
   public async writeTextFile(relativePath: string, content: string): Promise<void> {
