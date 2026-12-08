@@ -59,13 +59,16 @@ async function copyCleanDirectory(srcDir: string, destDir: string): Promise<void
     if (COPY_SKIP_NAMES.has(entry.name)) continue;
     if (entry.name.endsWith("_files") || entry.name.endsWith("_cache")) continue;
     const ext = path.extname(entry.name).toLowerCase();
+    const isGeneratedQmdTex =
+      ext === ".tex" &&
+      fs.existsSync(path.join(srcDir, `${path.parse(entry.name).name}.qmd`));
     if (
+      isGeneratedQmdTex ||
       ext === ".pdf" ||
       ext === ".aux" ||
       ext === ".log" ||
       ext === ".out" ||
       ext === ".toc" ||
-      ext === ".tex" ||
       ext === ".html" ||
       ext === ".docx"
     ) {
@@ -326,9 +329,14 @@ export class ProjectManager {
     if (req.template === "copy-sample" || req.template === "r-manuscript") {
       await copyCleanDirectory(SAMPLE_PROJECT_DIR, targetDir);
     } else {
+      const sampleTemplatePath = path.join(SAMPLE_PROJECT_DIR, "template", "asa-article.tex");
+      if (fs.existsSync(sampleTemplatePath)) {
+        await fsp.mkdir(path.join(targetDir, "template"), { recursive: true });
+        await fsp.copyFile(sampleTemplatePath, path.join(targetDir, "template", "asa-article.tex"));
+      }
       await fsp.writeFile(
         path.join(targetDir, "MainText.qmd"),
-        `---\ntitle: "${req.name.trim()}"\ndate: today\nformat:\n  pdf:\n    documentclass: article\n    number-sections: true\n---\n\n## Introduction\n\nStart writing your reproducible manuscript here.\n\n\`\`\`{r}\n#| label: hello-r\ncat("Hello from Vellum!\\n")\n\`\`\`\n`,
+        `---\ntitle: "${req.name.trim()}"\nblinded: 0\nauthors:\n  - name: "Author Name"\n    affiliation: "Department, University"\nkeywords:\n  - Keyword One\n  - Keyword Two\nabstract: |\n  Write your manuscript abstract here.\nbibliography: references.bib\nformat:\n  pdf:\n    template: template/asa-article.tex\n    pdf-engine: pdflatex\n    cite-method: natbib\n    biblio-style: apalike\n    number-sections: true\n  typst:\n    toc: false\n---\n\n# Introduction\n\nStart writing your reproducible manuscript here.\n\n\`\`\`{r}\n#| label: hello-r\n#| echo: false\ncat("Hello from Vellum!\\n")\n\`\`\`\n`,
         "utf8"
       );
       await fsp.writeFile(path.join(targetDir, "references.bib"), "", "utf8");

@@ -1,21 +1,41 @@
 ---
 title: "Reproducible Collaborative Science with Vellum"
-author:
-  - name: "Mathew Hauer"
-    affiliation: "Florida State University"
+
+# To produce an anonymized/blinded peer-review version, set blinded to 1
+blinded: 0
+
+authors:
+  - name: "Mathew E. Hauer"
+    thanks: "Center for Demography and Population Health, Florida State University. Correspondence: mehauer@fsu.edu."
+    affiliation: "Center for Demography and Population Health, Florida State University"
   - name: "Coauthor Example"
     affiliation: "Interdisciplinary Research Lab"
-date: today
+
+keywords:
+  - Reproducible Research
+  - Formal Demography
+  - Collaborative Authoring
+
+abstract: |
+  Modern quantitative manuscripts rely on tight coupling between statistical code,
+  figures, inline statistics, and scholarly prose. Vellum combines Overleaf-style
+  collaborative authoring with end-to-end Quarto execution so every number, table,
+  and figure is computed directly from the manuscript source without sacrificing
+  classic journal-ready LaTeX typesetting.
+
 bibliography: references.bib
 format:
   pdf:
-    documentclass: article
+    template: template/asa-article.tex
+    pdf-engine: pdflatex
+    cite-method: natbib
+    biblio-style: apalike
     number-sections: true
   typst:
     toc: false
 ---
 
-## Introduction
+# Introduction
 
 Modern computational manuscripts combine prose, mathematics, and live statistical code [@knuth1984; @xie2015]. In Vellum, every inline statistic, table, and figure is computed directly from executable document chunks so prose and results never drift apart.
 
@@ -29,17 +49,17 @@ cohort_df <- generate_cohort_data()
 stats <- compute_summary(cohort_df)
 ```
 
-## Methods
+# Methods
 
 We track annual aggregate emissions $E_t$ relative to a baseline year $t_0$ using a normalized index:
 
 $$
 I_t = 100 \times \frac{E_t}{E_{t_0}}
-$$ {#eq-index}
+$$
 
-## Results
+# Results
 
-Across the `r stats$n_years`-year window (`r stats$start_year`–`r stats$end_year`), mean emissions were `r stats$mean_emissions` Mt, peaking at `r stats$peak_emissions` Mt in `r stats$peak_year` and changing by `r stats$pct_change`% by `r stats$end_year` (`r stats$latest_emissions` Mt).
+Across the `r stats$n_years`-year window (`r stats$start_year`--`r stats$end_year`), mean emissions were `r stats$mean_emissions` Mt, peaking at `r stats$peak_emissions` Mt in `r stats$peak_year` and changing by `r stats$pct_change`% by `r stats$end_year` (`r stats$latest_emissions` Mt).
 
 ```{r}
 #| label: fig-emissions-trend
@@ -62,8 +82,6 @@ plot(
 grid(col = "#e2e8f0", lty = "dotted")
 ```
 
-## Discussion
+# Discussion
 
-Because computation stays coupled to the manuscript, coauthors can edit prose in Visual Mode without risking broken chunk syntax, while technical authors and AI agents verify figures and inline statistics live.
-
-## References
+Because computation stays coupled to the manuscript, coauthors can edit prose without risking broken chunk syntax, while technical authors and AI agents verify figures, inline statistics, and replication packages live.
