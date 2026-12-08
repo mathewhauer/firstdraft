@@ -15,7 +15,10 @@ import {
   FilePlus,
   FileText,
   Folder,
+  FolderGit2,
+  FolderOpen,
   FolderPlus,
+  GitBranch,
   Hash,
   History,
   Italic,
@@ -44,8 +47,10 @@ import {
 } from "lucide-react";
 import type {
   BibEntry,
+  GitStatusResponse,
   HealthResponse,
   ProjectFileEntry,
+  ProjectsListResponse,
   ProjectSummaryResponse,
   RenderFormat,
   RenderResult,
@@ -54,7 +59,9 @@ import type {
   ToolchainInfo,
 } from "@vellum/shared";
 import { CodeEditor, type CodeEditorHandle } from "./components/CodeEditor";
+import { GitHubSyncModal } from "./components/GitHubSyncModal";
 import { PdfViewer } from "./components/PdfViewer";
+import { ProjectsModal } from "./components/ProjectsModal";
 import { VisualPreview } from "./components/VisualPreview";
 import { useColorScheme, type ColorSchemePreference } from "./hooks/useColorScheme";
 import { computeDocumentStats, parseDocumentOutline } from "./utils/outline";
@@ -212,6 +219,8 @@ export function App() {
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [project, setProject] = useState<ProjectSummaryResponse | null>(null);
+  const [projectsData, setProjectsData] = useState<ProjectsListResponse | null>(null);
+  const [gitStatus, setGitStatus] = useState<GitStatusResponse | null>(null);
   const [bibEntries, setBibEntries] = useState<BibEntry[]>([]);
 
   const [activePath, setActivePath] = useState<string | null>(null);
@@ -258,6 +267,8 @@ export function App() {
 
   const editorRef = useRef<CodeEditorHandle | null>(null);
   const menuDialogRef = useRef<HTMLDialogElement | null>(null);
+  const projectsDialogRef = useRef<HTMLDialogElement | null>(null);
+  const githubDialogRef = useRef<HTMLDialogElement | null>(null);
   const toolchainDialogRef = useRef<HTMLDialogElement | null>(null);
   const wordCountDialogRef = useRef<HTMLDialogElement | null>(null);
   const shareDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -333,28 +344,86 @@ export function App() {
     return projectData;
   }, []);
 
+  const refreshProjectsList = useCallback(async () => {
+    try {
+      const res = await fetch("/api/projects");
+      if (res.ok) {
+        const data = (await res.json()) as ProjectsListResponse;
+        setProjectsData(data);
+      }
+    } catch {
+      // Optional
+    }
+  }, []);
+
+  const refreshGitStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/git/status");
+      if (res.ok) {
+        const data = (await res.json()) as GitStatusResponse;
+        setGitStatus(data);
+      }
+    } catch {
+      // Optional
+    }
+  }, []);
+
+  const loadWorkspaceForActiveProject = useCallback(async () => {
+    setLastRender(null);
+    setShowLogsView(false);
+    const [projectData] = await Promise.all([
+      refreshProject(),
+      refreshBib(),
+      refreshGitStatus(),
+    ]);
+
+    if (projectData.entryFile) {
+      setMainDocument(projectData.entryFile);
+      await loadFile(projectData.entryFile);
+    } else {
+      const firstFile = projectData.files.find((f) => f.type === "file")?.path ?? null;
+      if (firstFile) {
+        await loadFile(firstFile);
+      } else {
+        setActivePath(null);
+        setSavedContent("");
+        setDraftContent("");
+      }
+    }
+
+    if (projectData.existingPdf) {
+      setPdfFileName(projectData.existingPdf);
+      setPdfUrl(
+        `/api/project/output?path=${encodeURIComponent(projectData.existingPdf)}&rev=${Date.now()}`
+      );
+    } else {
+      setPdfFileName(null);
+      setPdfUrl(null);
+    }
+  }, [loadFile, refreshBib, refreshGitStatus, refreshProject]);
+
+  const handleProjectActivated = useCallback(
+    async (updated: ProjectsListResponse, label: string) => {
+      setProjectsData(updated);
+      await loadWorkspaceForActiveProject();
+      recordEvent("Project", label);
+      setAnnouncement(label);
+    },
+    [loadWorkspaceForActiveProject, recordEvent]
+  );
+
   const bootstrap = useCallback(async () => {
     setError(null);
     try {
-      const [projectData] = await Promise.all([
-        refreshProject(),
+      await Promise.all([
+        loadWorkspaceForActiveProject(),
         refreshHealth(false),
-        refreshBib(),
+        refreshProjectsList(),
       ]);
-      if (projectData.entryFile) {
-        setMainDocument(projectData.entryFile);
-        await loadFile(projectData.entryFile);
-      }
-      if (projectData.existingPdf) {
-        setPdfFileName(projectData.existingPdf);
-        setPdfUrl(
-          `/api/project/output?path=${encodeURIComponent(projectData.existingPdf)}&rev=${Date.now()}`
-        );
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to connect to Vellum server.");
     }
-  }, [loadFile, refreshBib, refreshHealth, refreshProject]);
+  }, [loadWorkspaceForActiveProject, refreshHealth, refreshProjectsList]);
 
   useEffect(() => {
     void bootstrap();
@@ -455,6 +524,7 @@ export function App() {
       setSavedContent(draftContent);
       recordEvent("Saved file", activePath);
       setAnnouncement(`Saved ${activePath}.`);
+      void refreshGitStatus();
       if (activePath.toLowerCase().endsWith(".bib")) {
         void refreshBib();
       }
@@ -468,7 +538,7 @@ export function App() {
     } finally {
       setSaving(false);
     }
-  }, [activePath, autoCompileOnSave, draftContent, handleCompile, recordEvent, refreshBib]);
+  }, [activePath, autoCompileOnSave, draftContent, handleCompile, recordEvent, refreshBib, refreshGitStatus]);
 
   const handleSelectFile = useCallback(
     async (relPath: string) => {
@@ -672,6 +742,18 @@ export function App() {
             <span>Menu</span>
           </button>
 
+          <button
+            type="button"
+            className="ol-header-btn"
+            onClick={() => {
+              void refreshProjectsList();
+              projectsDialogRef.current?.showModal();
+            }}
+          >
+            <FolderOpen size={14} aria-hidden="true" />
+            <span>Projects</span>
+          </button>
+
           <span className="ol-brand-pill">
             <span className="ol-brand-dot" aria-hidden="true" />
             Vellum
@@ -684,6 +766,21 @@ export function App() {
         </div>
 
         <div className="ol-header-right">
+          <button
+            type="button"
+            className="ol-header-btn"
+            onClick={() => {
+              void refreshGitStatus();
+              githubDialogRef.current?.showModal();
+            }}
+          >
+            <GitBranch size={14} aria-hidden="true" />
+            <span>GitHub</span>
+            {gitStatus && gitStatus.isStandaloneRepo && gitStatus.changedFiles.length > 0 ? (
+              <span className="status-dot" aria-label="Uncommitted changes" />
+            ) : null}
+          </button>
+
           <button
             type="button"
             className="ol-header-btn"
@@ -1481,6 +1578,34 @@ export function App() {
             </section>
 
             <section className="ol-menu-section">
+              <h2 className="ol-menu-section-title">Sync</h2>
+              <button
+                type="button"
+                className="ol-btn-secondary"
+                onClick={() => {
+                  menuDialogRef.current?.close();
+                  void refreshGitStatus();
+                  githubDialogRef.current?.showModal();
+                }}
+              >
+                <FolderGit2 size={14} aria-hidden="true" />
+                <span>GitHub Sync &amp; Replication Repo</span>
+              </button>
+              <button
+                type="button"
+                className="ol-btn-secondary"
+                onClick={() => {
+                  menuDialogRef.current?.close();
+                  void refreshProjectsList();
+                  projectsDialogRef.current?.showModal();
+                }}
+              >
+                <FolderOpen size={14} aria-hidden="true" />
+                <span>Switch / Clone Project…</span>
+              </button>
+            </section>
+
+            <section className="ol-menu-section">
               <h2 className="ol-menu-section-title">Actions</h2>
               <button
                 type="button"
@@ -1608,6 +1733,23 @@ export function App() {
           </div>
         </div>
       </dialog>
+
+      {/* ================= PROJECTS & GITHUB SYNC MODALS ================= */}
+      <ProjectsModal
+        dialogRef={projectsDialogRef}
+        projectsData={projectsData}
+        onProjectActivated={handleProjectActivated}
+        onRefreshProjects={refreshProjectsList}
+      />
+
+      <GitHubSyncModal
+        dialogRef={githubDialogRef}
+        status={gitStatus}
+        onRefreshStatus={refreshGitStatus}
+        onPullCompleted={loadWorkspaceForActiveProject}
+        onProjectActivated={handleProjectActivated}
+        onRecordEvent={recordEvent}
+      />
 
       {/* ================= TOOLCHAINS & R/PYTHON SMOKE TEST MODAL ================= */}
       <dialog

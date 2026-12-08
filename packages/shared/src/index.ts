@@ -89,6 +89,94 @@ export interface BibEntry {
   sourceFile: string;
 }
 
+// --- Multi-Project & Per-Project GitHub Sync Contracts ---
+
+export interface ProjectRecord {
+  id: string;
+  name: string;
+  path: string;
+  isSample?: boolean;
+  lastOpenedAt: string;
+  hasGit: boolean;
+  remoteUrl: string | null;
+}
+
+export interface ProjectsListResponse {
+  projectsRoot: string;
+  activeProjectId: string;
+  projects: ProjectRecord[];
+}
+
+export interface CreateProjectRequest {
+  name: string;
+  template: "copy-sample" | "r-manuscript" | "blank";
+}
+
+export interface CloneProjectRequest {
+  repoUrl: string;
+  folderName?: string;
+}
+
+export interface OpenFolderRequest {
+  path: string;
+}
+
+export interface GitChangedFile {
+  status: string;
+  path: string;
+}
+
+export interface GitStatusResponse {
+  projectDir: string;
+  projectName: string;
+  gitAvailable: boolean;
+  ghAvailable: boolean;
+  ghUser: string | null;
+  isStandaloneRepo: boolean;
+  nestedInsideParentRepo: boolean;
+  branch: string | null;
+  remoteName: string | null;
+  remoteUrl: string | null;
+  ahead: number;
+  behind: number;
+  changedFiles: GitChangedFile[];
+  includePdfInGit: boolean;
+  notes?: string;
+}
+
+export interface GitHubRepoSummary {
+  nameWithOwner: string;
+  url: string;
+  isPrivate: boolean;
+  updatedAt: string;
+  description: string;
+}
+
+export interface GitActionResult {
+  ok: boolean;
+  message: string;
+  stdout: string;
+  stderr: string;
+  status?: GitStatusResponse;
+}
+
+export interface CreateGitHubRepoRequest {
+  repoName: string;
+  visibility: "private" | "public";
+  description?: string;
+  includePdf?: boolean;
+}
+
+export interface LinkRemoteRequest {
+  remoteUrl: string;
+  includePdf?: boolean;
+}
+
+export interface GitPushRequest {
+  message: string;
+  includePdf?: boolean;
+}
+
 export interface ProjectFileEntry {
   path: string;
   name: string;
@@ -175,6 +263,7 @@ export type DocumentBlock =
 
 export interface VellumConfig {
   projectDir?: string;
+  projectsRoot?: string;
   port?: number;
   toolchains?: {
     rscript?: string | null;

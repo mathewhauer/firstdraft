@@ -4,8 +4,14 @@ import Fastify from "fastify";
 import { zipSync } from "fflate";
 import type {
   BibEntry,
+  CloneProjectRequest,
   CreateEntryRequest,
+  CreateGitHubRepoRequest,
+  CreateProjectRequest,
+  GitPushRequest,
   HealthResponse,
+  LinkRemoteRequest,
+  OpenFolderRequest,
   ProjectFileEntry,
   ProjectSummaryResponse,
   RenameEntryRequest,
@@ -15,13 +21,13 @@ import type {
   SaveFileResponse,
   SmokeRuntime,
 } from "@vellum/shared";
-import { LocalProcessAdapter } from "./adapters/localProcessAdapter.js";
-import { LocalStorageAdapter } from "./adapters/localStorageAdapter.js";
 import { loadServerConfig } from "./config.js";
+import { GitSyncService } from "./services/gitSyncService.js";
+import { ProjectManager } from "./services/projectManager.js";
 
 const config = loadServerConfig();
-const storage = new LocalStorageAdapter(config.projectDir);
-const executor = new LocalProcessAdapter(config);
+const gitSync = new GitSyncService();
+const projectManager = new ProjectManager(config, gitSync);
 
 const app = Fastify({
   logger: {
@@ -48,13 +54,17 @@ app.addContentTypeParser("application/json", { parseAs: "string" }, (_req, body,
   }
 });
 
-app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_req, body, done) => {
-  done(null, typeof body === "string" ? body : "");
-});
+app.addContentTypeParser(
+  "application/x-www-form-urlencoded",
+  { parseAs: "string" },
+  (_req, body, done) => {
+    done(null, typeof body === "string" ? body : "");
+  }
+);
 
 app.get<{ Querystring: { refresh?: string } }>("/api/health", async (request): Promise<HealthResponse> => {
   const forceRefresh = request.query.refresh === "1" || request.query.refresh === "true";
-  const toolchains = await executor.detectToolchains(forceRefresh);
+  const toolchains = await projectManager.getExecutor().detectToolchains(forceRefresh);
   const coreReady = toolchains.r.available && toolchains.quarto.available;
 
   return {
@@ -63,7 +73,7 @@ app.get<{ Querystring: { refresh?: string } }>("/api/health", async (request): P
     version: "0.1.0",
     timestamp: new Date().toISOString(),
     platform: `${process.platform}-${process.arch}`,
-    projectDir: config.projectDir,
+    projectDir: projectManager.getActiveProjectDir(),
     node: {
       name: "Node.js",
       available: true,
@@ -75,11 +85,106 @@ app.get<{ Querystring: { refresh?: string } }>("/api/health", async (request): P
   };
 });
 
+// --- Multi-Project Management ---
+
+app.get("/api/projects", async () => {
+  return projectManager.listProjects();
+});
+
+app.post<{ Body: { id?: string } }>("/api/projects/switch", async (request, reply) => {
+  const id = request.body?.id;
+  if (!id) {
+    return reply.status(400).send({ error: "Missing required project id" });
+  }
+  try {
+    return await projectManager.switchProject(id);
+  } catch (error) {
+    return reply.status(400).send({ error: error instanceof Error ? error.message : "Switch failed" });
+  }
+});
+
+app.post<{ Body: CreateProjectRequest }>("/api/projects/create", async (request, reply) => {
+  const body = request.body;
+  if (!body?.name) {
+    return reply.status(400).send({ error: "Missing project name" });
+  }
+  try {
+    return await projectManager.createProject({
+      name: body.name,
+      template: body.template ?? "copy-sample",
+    });
+  } catch (error) {
+    return reply.status(400).send({ error: error instanceof Error ? error.message : "Create failed" });
+  }
+});
+
+app.post<{ Body: OpenFolderRequest }>("/api/projects/open", async (request, reply) => {
+  const folderPath = request.body?.path;
+  if (!folderPath) {
+    return reply.status(400).send({ error: "Missing folder path" });
+  }
+  try {
+    return await projectManager.openExistingFolder(folderPath);
+  } catch (error) {
+    return reply.status(400).send({ error: error instanceof Error ? error.message : "Open folder failed" });
+  }
+});
+
+app.post<{ Body: CloneProjectRequest }>("/api/projects/clone", async (request, reply) => {
+  const body = request.body;
+  if (!body?.repoUrl) {
+    return reply.status(400).send({ error: "Missing GitHub repository URL" });
+  }
+  try {
+    return await projectManager.cloneFromGitHub(body);
+  } catch (error) {
+    return reply.status(400).send({ error: error instanceof Error ? error.message : "Clone failed" });
+  }
+});
+
+// --- Per-Project GitHub Sync ---
+
+app.get("/api/git/status", async () => {
+  return gitSync.getStatus(projectManager.getActiveProjectDir());
+});
+
+app.get("/api/git/repos", async () => {
+  const repos = await gitSync.listGitHubRepos();
+  return { repos };
+});
+
+app.post<{ Body: CreateGitHubRepoRequest }>("/api/git/create-repo", async (request) => {
+  return gitSync.createAndLinkGitHubRepo(projectManager.getActiveProjectDir(), request.body);
+});
+
+app.post<{ Body: LinkRemoteRequest }>("/api/git/link-remote", async (request) => {
+  return gitSync.linkExistingRemote(projectManager.getActiveProjectDir(), request.body);
+});
+
+app.post<{ Body: GitPushRequest }>("/api/git/push", async (request) => {
+  return gitSync.push(projectManager.getActiveProjectDir(), request.body ?? { message: "" });
+});
+
+app.post("/api/git/pull", async () => {
+  return gitSync.pull(projectManager.getActiveProjectDir());
+});
+
+app.post<{ Body: { includePdf?: boolean } }>("/api/git/gitignore", async (request) => {
+  return gitSync.setIncludePdf(
+    projectManager.getActiveProjectDir(),
+    Boolean(request.body?.includePdf)
+  );
+});
+
+// --- Active Project File & Render Endpoints ---
+
 app.get("/api/project", async (): Promise<ProjectSummaryResponse> => {
+  const storage = projectManager.getStorage();
+  const projectDir = projectManager.getActiveProjectDir();
   const files = await storage.listFiles();
   const entryFile =
     files.find((f) => f.type === "file" && f.name === "MainText.qmd")?.path ??
-    files.find((f) => f.type === "file" && f.name.endsWith(".qmd"))?.path ??
+    files.find((f) => f.type === "file" && (f.name.endsWith(".qmd") || f.name.endsWith(".Rmd")))?.path ??
     null;
 
   let existingPdf: string | null = null;
@@ -92,8 +197,8 @@ app.get("/api/project", async (): Promise<ProjectSummaryResponse> => {
   }
 
   return {
-    projectDir: config.projectDir,
-    name: path.basename(config.projectDir),
+    projectDir,
+    name: path.basename(projectDir),
     entryFile,
     existingPdf,
     files,
@@ -106,7 +211,7 @@ app.get<{ Querystring: { path?: string } }>("/api/project/file", async (request,
     return reply.status(400).send({ error: "Missing required query parameter: path" });
   }
   try {
-    const content = await storage.readTextFile(relPath);
+    const content = await projectManager.getStorage().readTextFile(relPath);
     return { path: relPath, content };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to read file";
@@ -120,7 +225,7 @@ app.put<{ Body: SaveFileRequest }>("/api/project/file", async (request, reply): 
     return reply.status(400).send({ ok: false, path: "", savedAt: new Date().toISOString() });
   }
   try {
-    await storage.writeTextFile(body.path, body.content);
+    await projectManager.getStorage().writeTextFile(body.path, body.content);
     return {
       ok: true,
       path: body.path,
@@ -141,17 +246,17 @@ app.post<{ Body: RenderRequest }>("/api/render", async (request, reply) => {
 
   let file = body.file;
   if (!file) {
-    const files = await storage.listFiles();
+    const files = await projectManager.getStorage().listFiles();
     file =
       files.find((f) => f.type === "file" && f.name === "MainText.qmd")?.path ??
-      files.find((f) => f.type === "file" && f.name.endsWith(".qmd"))?.path;
+      files.find((f) => f.type === "file" && (f.name.endsWith(".qmd") || f.name.endsWith(".Rmd")))?.path;
   }
 
   if (!file) {
     return reply.status(400).send({ error: "No .qmd file specified or found in project." });
   }
 
-  return executor.renderDocument({ file, format });
+  return projectManager.getExecutor().renderDocument({ file, format });
 });
 
 const OUTPUT_MIME_TYPES: Record<string, string> = {
@@ -171,7 +276,7 @@ app.get<{ Querystring: { path?: string; download?: string } }>(
     }
 
     try {
-      const data = await storage.readBinaryFile(relPath);
+      const data = await projectManager.getStorage().readBinaryFile(relPath);
       const ext = path.extname(relPath).toLowerCase();
       const mime = OUTPUT_MIME_TYPES[ext] ?? "application/octet-stream";
       const fileName = path.basename(relPath);
@@ -209,7 +314,10 @@ function parseBibTeX(content: string, sourceFile: string): BibEntry[] {
     const body = content.slice(startIdx, endIdx);
 
     const extractField = (field: string): string | undefined => {
-      const re = new RegExp(`\\b${field}\\s*=\\s*(?:\\{([^{}]*(?:\\{[^{}]*\\}[^{}]*)*)\\}|"([^"]*)"|(\\d+))`, "i");
+      const re = new RegExp(
+        `\\b${field}\\s*=\\s*(?:\\{([^{}]*(?:\\{[^{}]*\\}[^{}]*)*)\\}|"([^"]*)"|(\\d+))`,
+        "i"
+      );
       const m = body.match(re);
       const raw = m?.[1] ?? m?.[2] ?? m?.[3];
       return raw ? raw.replace(/[{}]/g, "").replace(/\s+/g, " ").trim() : undefined;
@@ -246,6 +354,7 @@ app.post<{ Body: CreateEntryRequest }>("/api/project/entry", async (request, rep
     return reply.status(400).send({ error: "Missing required path" });
   }
   try {
+    const storage = projectManager.getStorage();
     if (body.type === "directory") {
       await storage.createDirectory(body.path.trim());
     } else {
@@ -265,6 +374,7 @@ app.patch<{ Body: RenameEntryRequest }>("/api/project/entry", async (request, re
     return reply.status(400).send({ error: "Missing required from/to paths" });
   }
   try {
+    const storage = projectManager.getStorage();
     await storage.renameEntry(body.from.trim(), body.to.trim());
     const files = await storage.listFiles();
     return { ok: true, from: body.from.trim(), to: body.to.trim(), files };
@@ -280,6 +390,7 @@ app.delete<{ Querystring: { path?: string } }>("/api/project/entry", async (requ
     return reply.status(400).send({ error: "Missing required query parameter: path" });
   }
   try {
+    const storage = projectManager.getStorage();
     await storage.deleteEntry(relPath);
     const files = await storage.listFiles();
     return { ok: true, path: relPath, files };
@@ -290,6 +401,7 @@ app.delete<{ Querystring: { path?: string } }>("/api/project/entry", async (requ
 });
 
 app.get("/api/project/bib", async (): Promise<{ entries: BibEntry[] }> => {
+  const storage = projectManager.getStorage();
   const tree = await storage.listFiles();
   const bibFiles = flattenFilePaths(tree).filter((p) => p.toLowerCase().endsWith(".bib"));
   const allEntries: BibEntry[] = [];
@@ -305,9 +417,10 @@ app.get("/api/project/bib", async (): Promise<{ entries: BibEntry[] }> => {
 });
 
 app.get("/api/project/export-zip", async (_request, reply) => {
+  const storage = projectManager.getStorage();
   const sourceFiles = await storage.collectSourceFiles();
   const zipped = zipSync(sourceFiles, { level: 6 });
-  const zipName = `${path.basename(config.projectDir)}.zip`;
+  const zipName = `${path.basename(projectManager.getActiveProjectDir())}.zip`;
   return reply
     .header("Content-Type", "application/zip")
     .header("Content-Disposition", `attachment; filename="${zipName}"`)
@@ -320,14 +433,14 @@ app.post<{ Params: { runtime: string } }>("/api/smoke-test/:runtime", async (req
   if (runtime !== "r" && runtime !== "python") {
     return reply.status(400).send({ error: "Runtime must be 'r' or 'python'" });
   }
-  return executor.runSmokeTest(runtime as SmokeRuntime);
+  return projectManager.getExecutor().runSmokeTest(runtime as SmokeRuntime);
 });
 
 const start = async () => {
   try {
     await app.listen({ port: config.port, host: config.host });
     app.log.info(
-      `Vellum server ready at http://${config.host}:${config.port} (project: ${config.projectDir})`
+      `Vellum server ready at http://${config.host}:${config.port} (project: ${projectManager.getActiveProjectDir()})`
     );
   } catch (err) {
     app.log.error(err);

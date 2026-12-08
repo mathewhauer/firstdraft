@@ -10,6 +10,7 @@ export interface ResolvedServerConfig {
   port: number;
   host: string;
   projectDir: string;
+  projectsRoot: string;
   toolchains: {
     rscript?: string | null;
     quarto?: string | null;
@@ -46,10 +47,20 @@ export function loadServerConfig(): ResolvedServerConfig {
     ? rawProjectDir
     : path.resolve(REPO_ROOT, rawProjectDir);
 
+  const rawProjectsRoot =
+    process.env.VELLUM_PROJECTS_ROOT ??
+    fileConfig.projectsRoot ??
+    path.resolve(REPO_ROOT, "..", "vellum-projects");
+
+  const projectsRoot = path.isAbsolute(rawProjectsRoot)
+    ? rawProjectsRoot
+    : path.resolve(REPO_ROOT, rawProjectsRoot);
+
   return {
     port: Number.isFinite(port) && port > 0 ? port : 4173,
     host,
     projectDir,
+    projectsRoot,
     toolchains: {
       rscript: process.env.VELLUM_RSCRIPT ?? fileConfig.toolchains?.rscript ?? null,
       quarto: process.env.VELLUM_QUARTO ?? fileConfig.toolchains?.quarto ?? null,
