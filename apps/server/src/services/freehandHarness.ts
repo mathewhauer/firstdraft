@@ -155,6 +155,7 @@ export class FreehandHarness {
           projectDir,
           createdAt: parsed.createdAt ?? now,
           updatedAt: parsed.updatedAt ?? now,
+          antigravityConversationId: parsed.antigravityConversationId ?? null,
           messages,
           meter: {
             turns: parsed.meter?.turns ?? 0,
@@ -177,6 +178,7 @@ export class FreehandHarness {
       projectDir,
       createdAt: now,
       updatedAt: now,
+      antigravityConversationId: null,
       messages: [],
       meter: {
         turns: 0,
@@ -361,6 +363,305 @@ export class FreehandHarness {
     });
   }
 
+  private async runAntigravityTurn(
+    userPrompt: string,
+    ctx: AgentContextFile,
+    config: ResolvedAgentConfig,
+    projectDir: string,
+    emit: (event: AgentStreamEvent) => void,
+    abortController: AbortController
+  ): Promise<AgentContextFile> {
+    if (!config.antigravityBinary) {
+      throw new Error(
+        "Antigravity CLI (agy) was not found. Install it via `irm https://antigravity.google/cli/install.ps1 | iex` and restart Vellum."
+      );
+    }
+
+    const toolchains = await this.projectManager.getExecutor().detectToolchains();
+    const env = this.buildShellEnv(toolchains);
+    const pdfBefore = snapshotPdfMtimes(projectDir);
+    const start = performance.now();
+
+    const effectivePrompt = ctx.antigravityConversationId
+      ? userPrompt
+      : [
+          `[Vellum Project Context: Working directory is ${projectDir}. Keep all files, scripts, and downloaded data inside this project folder. Rscript, quarto, python, uv, pdflatex, and git are on PATH. Run \`quarto render MainText.qmd --to pdf\` when compiling the manuscript.]`,
+          ``,
+          userPrompt,
+        ].join("\n");
+
+    const args = [
+      "-p",
+      effectivePrompt,
+      "--output-format",
+      "stream-json",
+      "--dangerously-skip-permissions",
+    ];
+    if (config.model) {
+      args.push("--model", config.model);
+    }
+    if (ctx.antigravityConversationId) {
+      args.push("--conversation", ctx.antigravityConversationId);
+    }
+
+    const agyBin = config.antigravityBinary;
+
+    return new Promise((resolve, reject) => {
+      const child = spawn(agyBin, args, {
+        cwd: projectDir,
+        env,
+        windowsHide: true,
+      });
+
+      let ndjsonBuf = "";
+      let stderrBuf = "";
+      let responseText = "";
+      let finalResponseFromResult = "";
+      const stepCalls = new Map<number, AgentToolCallRecord>();
+      let settled = false;
+
+      const checkPdfDelta = (): string | null => {
+        const pdfAfter = snapshotPdfMtimes(projectDir);
+        for (const [name, mtime] of pdfAfter.entries()) {
+          const prev = pdfBefore.get(name);
+          if (prev === undefined || mtime > prev) {
+            pdfBefore.set(name, mtime);
+            return name;
+          }
+        }
+        return null;
+      };
+
+      const onAbort = () => {
+        child.kill("SIGTERM");
+        stderrBuf += "\n[Stopped by user]";
+      };
+
+      if (abortController.signal.aborted) {
+        onAbort();
+      } else {
+        abortController.signal.addEventListener("abort", onAbort, { once: true });
+      }
+
+      const handleEventLine = (line: string) => {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("{")) return;
+        let parsed: Record<string, unknown>;
+        try {
+          parsed = JSON.parse(trimmed) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+
+        const convId =
+          typeof parsed.conversation_id === "string" ? parsed.conversation_id : undefined;
+        if (convId) {
+          ctx.antigravityConversationId = convId;
+        }
+
+        if (parsed.event === "init") {
+          ctx.meter.turns += 1;
+          emit({ type: "turn_start", turn: ctx.meter.turns });
+          return;
+        }
+
+        if (parsed.event === "step_update" && typeof parsed.step_update === "object" && parsed.step_update) {
+          const su = parsed.step_update as {
+            conversation_id?: string;
+            step_index?: number;
+            state?: string;
+            step_type?: string;
+            text_delta?: string;
+            summary?: string;
+            tool_name?: string;
+            command?: string;
+            output?: string;
+            duration_seconds?: number;
+            usage?: {
+              input_tokens?: number;
+              output_tokens?: number;
+              total_tokens?: number;
+            };
+          };
+
+          if (su.conversation_id) {
+            ctx.antigravityConversationId = su.conversation_id;
+          }
+
+          if (su.step_type === "agent_response") {
+            if (su.text_delta) {
+              responseText += su.text_delta;
+            }
+          } else if (su.step_type && su.step_type !== "user_input") {
+            const idx = su.step_index ?? stepCalls.size + 1;
+            const existing = stepCalls.get(idx);
+            const label =
+              su.command ||
+              su.summary ||
+              su.tool_name ||
+              su.step_type.replace(/_/g, " ");
+
+            if (!existing) {
+              const record: AgentToolCallRecord = {
+                id: `agy_step_${idx}_${crypto.randomBytes(3).toString("hex")}`,
+                name: "shell",
+                command: label,
+                running: su.state !== "DONE",
+              };
+              stepCalls.set(idx, record);
+              emit({ type: "tool_start", call: record });
+            }
+
+            if (su.state === "DONE") {
+              const rec = stepCalls.get(idx);
+              if (rec && rec.running) {
+                rec.running = false;
+                rec.ok = true;
+                rec.exitCode = 0;
+                rec.durationMs = su.duration_seconds
+                  ? Math.round(su.duration_seconds * 1000)
+                  : undefined;
+                if (su.output) rec.stdout = truncateOutput(su.output);
+                const pdfUpdated = checkPdfDelta();
+                emit({
+                  type: "tool_result",
+                  call: rec,
+                  filesMayHaveChanged: true,
+                  pdfUpdated,
+                });
+              }
+            }
+          }
+
+          if (su.usage) {
+            const inTok = su.usage.input_tokens ?? 0;
+            const outTok = su.usage.output_tokens ?? 0;
+            ctx.meter.inputTokens = Math.max(ctx.meter.inputTokens, inTok);
+            ctx.meter.outputTokens += outTok;
+            ctx.meter.contextTokensEstimate = su.usage.total_tokens ?? inTok + outTok;
+            ctx.meter.contextPercent = Number(
+              ((ctx.meter.contextTokensEstimate / ctx.meter.contextWindowTokens) * 100).toFixed(2)
+            );
+            ctx.meter.elapsedMs += Math.round(performance.now() - start);
+            ctx.meter.estimatedCostUsd = 0; // Included in Google AI Pro / Antigravity login
+            emit({ type: "meter", meter: ctx.meter });
+          }
+          return;
+        }
+
+        if (parsed.event === "result" && typeof parsed.result === "object" && parsed.result) {
+          const res = parsed.result as {
+            conversation_id?: string;
+            status?: string;
+            response?: string;
+            duration_seconds?: number;
+            num_turns?: number;
+            usage?: {
+              input_tokens?: number;
+              output_tokens?: number;
+              total_tokens?: number;
+            };
+          };
+          if (res.conversation_id) ctx.antigravityConversationId = res.conversation_id;
+          if (res.response) finalResponseFromResult = res.response;
+          if (res.duration_seconds) {
+            ctx.meter.elapsedMs += Math.round(res.duration_seconds * 1000);
+          }
+          if (res.usage) {
+            const inTok = res.usage.input_tokens ?? 0;
+            const outTok = res.usage.output_tokens ?? 0;
+            ctx.meter.inputTokens = Math.max(ctx.meter.inputTokens, inTok);
+            ctx.meter.outputTokens = Math.max(ctx.meter.outputTokens, outTok);
+            ctx.meter.contextTokensEstimate = res.usage.total_tokens ?? inTok + outTok;
+            ctx.meter.contextPercent = Number(
+              ((ctx.meter.contextTokensEstimate / ctx.meter.contextWindowTokens) * 100).toFixed(2)
+            );
+            ctx.meter.estimatedCostUsd = 0;
+          }
+        }
+      };
+
+      child.stdout.on("data", (chunk: Buffer) => {
+        ndjsonBuf += chunk.toString("utf8");
+        const lines = ndjsonBuf.split(/\r?\n/);
+        ndjsonBuf = lines.pop() ?? "";
+        for (const line of lines) {
+          handleEventLine(line);
+        }
+      });
+
+      child.stderr.on("data", (chunk: Buffer) => {
+        stderrBuf += chunk.toString("utf8");
+      });
+
+      child.on("error", (err) => {
+        if (settled) return;
+        settled = true;
+        abortController.signal.removeEventListener("abort", onAbort);
+        reject(err);
+      });
+
+      child.on("close", async (code) => {
+        if (settled) return;
+        settled = true;
+        abortController.signal.removeEventListener("abort", onAbort);
+        if (ndjsonBuf.trim()) {
+          handleEventLine(ndjsonBuf);
+        }
+
+        const finalText = (finalResponseFromResult || responseText).trim();
+        const completedCalls = [...stepCalls.values()].map((c) => ({
+          ...c,
+          running: false,
+          ok: c.ok ?? code === 0,
+        }));
+
+        if (code !== 0 && !finalText) {
+          reject(
+            new Error(
+              stderrBuf.trim() || `Antigravity CLI exited with code ${code ?? -1}.`
+            )
+          );
+          return;
+        }
+
+        const finalPdf = checkPdfDelta();
+        if (finalPdf || completedCalls.length > 0) {
+          emit({
+            type: "tool_result",
+            call: completedCalls[completedCalls.length - 1] ?? {
+              id: `agy_sync_${Date.now()}`,
+              name: "shell",
+              command: "Antigravity workspace sync",
+              ok: true,
+              exitCode: 0,
+              durationMs: Math.round(performance.now() - start),
+            },
+            filesMayHaveChanged: true,
+            pdfUpdated: finalPdf,
+          });
+        }
+
+        if (finalText) {
+          emit({ type: "assistant_text", text: finalText });
+        }
+
+        ctx.messages.push({
+          id: `msg_${crypto.randomBytes(4).toString("hex")}`,
+          role: "assistant",
+          content: finalText || "(Completed)",
+          timestamp: new Date().toISOString(),
+          toolCalls: completedCalls.length > 0 ? completedCalls : undefined,
+        });
+
+        await this.saveContext(ctx);
+        emit({ type: "meter", meter: ctx.meter });
+        emit({ type: "done", context: ctx });
+        resolve(ctx);
+      });
+    });
+  }
+
   public async runChatTurn(
     userPrompt: string,
     emit: (event: AgentStreamEvent) => void
@@ -382,6 +683,17 @@ export class FreehandHarness {
         timestamp: new Date().toISOString(),
       });
       await this.saveContext(ctx);
+
+      if (config.provider === "antigravity") {
+        return await this.runAntigravityTurn(
+          userPrompt,
+          ctx,
+          config,
+          projectDir,
+          emit,
+          abortController
+        );
+      }
 
       const systemPrompt = buildFreehandSystemPrompt({
         projectDir,

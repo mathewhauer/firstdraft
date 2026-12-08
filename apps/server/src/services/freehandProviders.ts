@@ -1,6 +1,10 @@
+import { execFile } from "node:child_process";
 import crypto from "node:crypto";
+import { promisify } from "node:util";
 import type { AgentContextMessage } from "@vellum/shared";
 import { PROVIDER_DEFAULTS, type ResolvedAgentConfig } from "./freehandConfig.js";
+
+const execFileAsync = promisify(execFile);
 
 export interface ProviderToolCall {
   id: string;
@@ -415,6 +419,24 @@ export async function invokeFreehandModel(
 
 export async function listProviderModels(config: ResolvedAgentConfig): Promise<string[]> {
   const defaults = PROVIDER_DEFAULTS[config.provider].suggestedModels;
+
+  if (config.provider === "antigravity") {
+    if (!config.antigravityBinary) return defaults;
+    try {
+      const { stdout } = await execFileAsync(config.antigravityBinary, ["models"], {
+        timeout: 15_000,
+        windowsHide: true,
+      });
+      const live = stdout
+        .split(/\r?\n/)
+        .map((line) => line.split("\t")[0]?.trim() ?? "")
+        .filter((id) => Boolean(id) && !id.includes(" "));
+      return live.length > 0 ? live : defaults;
+    } catch {
+      return defaults;
+    }
+  }
+
   const isLocal = config.baseUrl.includes("127.0.0.1") || config.baseUrl.includes("localhost");
   if (!config.apiKey && !isLocal) {
     return defaults;

@@ -34,8 +34,21 @@ const PROVIDER_PRESETS: Record<
   AgentProvider,
   { label: string; model: string; baseUrl: string; models: string[] }
 > = {
+  antigravity: {
+    label: "Google Antigravity (Pro Login — No API Key)",
+    model: "gemini-4-neon-high",
+    baseUrl: "local://antigravity-cli",
+    models: [
+      "gemini-4-neon-high",
+      "gemini-4-neon-medium",
+      "gemini-4-carbon-high",
+      "gemini-4-hydrogen-high",
+      "claude-sonnet-5-5-medium",
+      "claude-opus-5-5-high",
+    ],
+  },
   gemini: {
-    label: "Google Gemini",
+    label: "Google Gemini API (API Key)",
     model: "gemini-4-neon",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
     models: [
@@ -47,7 +60,7 @@ const PROVIDER_PRESETS: Record<
     ],
   },
   anthropic: {
-    label: "Anthropic Claude",
+    label: "Anthropic Claude (API Key)",
     model: "claude-sonnet-5-5",
     baseUrl: "https://api.anthropic.com/v1",
     models: [
@@ -131,7 +144,7 @@ export function AgentChatPanel({
   const [showSettings, setShowSettings] = useState(false);
 
   // Settings form state
-  const [cfgProvider, setCfgProvider] = useState<AgentProvider>("gemini");
+  const [cfgProvider, setCfgProvider] = useState<AgentProvider>("antigravity");
   const [cfgModel, setCfgModel] = useState("");
   const [cfgBaseUrl, setCfgBaseUrl] = useState("");
   const [cfgApiKey, setCfgApiKey] = useState("");
@@ -387,7 +400,11 @@ export function AgentChatPanel({
           </span>
           <span>Turns: {meter?.turns ?? 0}</span>
           <span>{meter ? `${(meter.elapsedMs / 1000).toFixed(1)}s` : "0.0s"}</span>
-          <span>${(meter?.estimatedCostUsd ?? 0).toFixed(3)}</span>
+          <span>
+            {config?.provider === "antigravity"
+              ? "Pro Plan"
+              : `$${(meter?.estimatedCostUsd ?? 0).toFixed(3)}`}
+          </span>
         </div>
         <div className="agent-meter-track" aria-hidden="true">
           <div
@@ -444,30 +461,47 @@ export function AgentChatPanel({
               )}
             </datalist>
           </div>
-          <div className="ol-menu-field">
-            <label htmlFor="agent-baseurl">Base URL (or local Ollama)</label>
-            <input
-              id="agent-baseurl"
-              className="ol-input"
-              type="text"
-              value={cfgBaseUrl}
-              onChange={(e) => setCfgBaseUrl(e.target.value)}
-            />
-          </div>
-          <div className="ol-menu-field">
-            <label htmlFor="agent-apikey">
-              API Key{" "}
-              {config?.hasApiKey ? `(${config.apiKeySource} configured — leave blank to keep)` : ""}
-            </label>
-            <input
-              id="agent-apikey"
-              className="ol-input"
-              type="password"
-              value={cfgApiKey}
-              onChange={(e) => setCfgApiKey(e.target.value)}
-              placeholder={config?.hasApiKey ? "••••••••••••" : "Paste API key or set in .env"}
-            />
-          </div>
+          {cfgProvider === "antigravity" ? (
+            <div className="ol-log-card" style={{ padding: "0.5rem 0.65rem", fontSize: "12px" }}>
+              <span className={`badge ${config?.antigravityAvailable ? "badge-ok" : "badge-warn"}`} style={{ justifySelf: "start" }}>
+                {config?.antigravityAvailable
+                  ? "Connected via Antigravity CLI (Google AI Pro Login)"
+                  : "Antigravity CLI (agy) not detected"}
+              </span>
+              <span style={{ color: "var(--text-secondary)" }}>
+                Uses your signed-in Google AI Pro / Antigravity account directly — no API key needed.
+              </span>
+            </div>
+          ) : (
+            <>
+              <div className="ol-menu-field">
+                <label htmlFor="agent-baseurl">Base URL (or local Ollama)</label>
+                <input
+                  id="agent-baseurl"
+                  className="ol-input"
+                  type="text"
+                  value={cfgBaseUrl}
+                  onChange={(e) => setCfgBaseUrl(e.target.value)}
+                />
+              </div>
+              <div className="ol-menu-field">
+                <label htmlFor="agent-apikey">
+                  API Key{" "}
+                  {config?.hasApiKey
+                    ? `(${config.apiKeySource} configured — leave blank to keep)`
+                    : ""}
+                </label>
+                <input
+                  id="agent-apikey"
+                  className="ol-input"
+                  type="password"
+                  value={cfgApiKey}
+                  onChange={(e) => setCfgApiKey(e.target.value)}
+                  placeholder={config?.hasApiKey ? "••••••••••••" : "Paste API key or set in .env"}
+                />
+              </div>
+            </>
+          )}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
               Saved locally (gitignored)

@@ -179,14 +179,15 @@ export interface GitPushRequest {
 
 // --- Freehand Minimal Agent Harness Contracts ---
 
-export type AgentProvider = "anthropic" | "openai" | "gemini";
+export type AgentProvider = "antigravity" | "anthropic" | "openai" | "gemini";
 
 export interface AgentConfigPublic {
   provider: AgentProvider;
   model: string;
   baseUrl: string;
   hasApiKey: boolean;
-  apiKeySource: "env" | "config" | "none";
+  apiKeySource: "login" | "env" | "config" | "none";
+  antigravityAvailable: boolean;
   shellKind: "bash" | "powershell";
   contextWindowTokens: number;
 }
@@ -240,6 +241,7 @@ export interface AgentContextFile {
   projectDir: string;
   createdAt: string;
   updatedAt: string;
+  antigravityConversationId?: string | null;
   meter: AgentMeter;
   messages: AgentContextMessage[];
 }
