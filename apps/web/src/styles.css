@@ -1682,6 +1682,214 @@ body {
   display: inline-block;
 }
 
+/* =========================================================
+   FREEHAND AI AGENT CHAT & METER PANEL
+   ========================================================= */
+
+.ol-agent-drawer {
+  flex: 0 0 370px;
+  max-inline-size: 46dvw;
+}
+
+.agent-meter-bar {
+  flex: 0 0 auto;
+  padding: 0.45rem 0.75rem;
+  background: var(--bg-toolbar);
+  border-block-end: 1px solid var(--border-subtle);
+  display: grid;
+  gap: 0.35rem;
+}
+
+.agent-meter-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.agent-meter-track {
+  block-size: 4px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+
+.agent-meter-fill {
+  block-size: 100%;
+  background: var(--accent);
+  transition: inline-size 180ms ease;
+}
+
+.agent-settings-box {
+  flex: 0 0 auto;
+  padding: 0.75rem;
+  background: var(--bg-sidebar);
+  border-block-end: 1px solid var(--border);
+  display: grid;
+  gap: 0.55rem;
+}
+
+.agent-messages {
+  flex: 1 1 0;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.agent-empty {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-toolbar);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.agent-quick-prompts {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.agent-msg {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.agent-msg-user .agent-msg-text {
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+}
+
+.agent-msg-assistant .agent-msg-text {
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  background: var(--bg-toolbar);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.agent-tool-list {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.agent-tool-card {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-code);
+  overflow: hidden;
+}
+
+.agent-tool-summary {
+  inline-size: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.55rem;
+  border: 0;
+  background: var(--bg-toolbar);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.agent-tool-summary:hover {
+  background: var(--bg-hover);
+}
+
+.agent-tool-icon {
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+
+.agent-tool-cmd {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-tool-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: 0 0 auto;
+}
+
+.agent-tool-ms {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.agent-tool-output {
+  margin: 0;
+  padding: 0.55rem 0.65rem;
+  border-block-start: 1px solid var(--border-subtle);
+  max-block-size: 12rem;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-composer {
+  flex: 0 0 auto;
+  padding: 0.6rem 0.75rem;
+  border-block-start: 1px solid var(--border);
+  background: var(--bg-toolbar);
+  display: grid;
+  gap: 0.45rem;
+}
+
+.agent-textarea {
+  inline-size: 100%;
+  resize: vertical;
+  min-block-size: 56px;
+  max-block-size: 160px;
+  padding: 0.5rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.agent-composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .spin {
   animation: vellum-spin 0.9s linear infinite;
 }

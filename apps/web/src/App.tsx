@@ -58,6 +58,7 @@ import type {
   SmokeTestResult,
   ToolchainInfo,
 } from "@vellum/shared";
+import { AgentChatPanel } from "./components/AgentChatPanel";
 import { CodeEditor, type CodeEditorHandle } from "./components/CodeEditor";
 import { GitHubSyncModal } from "./components/GitHubSyncModal";
 import { PdfViewer } from "./components/PdfViewer";
@@ -715,6 +716,23 @@ export function App() {
     const matches = text.match(/warning|warn:/gi);
     return matches ? matches.length : 0;
   }, [lastRender]);
+
+  const handleWorkspaceMutated = useCallback(
+    async (pdfUpdated?: string | null) => {
+      await Promise.all([refreshProject(), refreshBib(), refreshGitStatus()]);
+      if (activePath && !isDirty) {
+        await loadFile(activePath);
+      }
+      if (pdfUpdated) {
+        setPdfFileName(pdfUpdated);
+        setPdfUrl(
+          `/api/project/output?path=${encodeURIComponent(pdfUpdated)}&rev=${Date.now()}`
+        );
+        setShowLogsView(false);
+      }
+    },
+    [activePath, isDirty, loadFile, refreshBib, refreshGitStatus, refreshProject]
+  );
 
   const toggleUtility = (tab: Exclude<UtilityTab, null>) => {
     setUtilityTab((cur) => (cur === tab ? null : tab));
@@ -1451,16 +1469,19 @@ export function App() {
           ) : null}
         </div>
 
-        {/* OPTIONAL RIGHT UTILITY DRAWER (REVIEW / HISTORY / AI CHAT) */}
-        {utilityTab ? (
+        {/* OPTIONAL RIGHT UTILITY DRAWER (REVIEW / HISTORY / FREEHAND AI CHAT) */}
+        {utilityTab === "chat" ? (
+          <AgentChatPanel
+            projectName={project?.name ?? "sample-project"}
+            onClose={() => setUtilityTab(null)}
+            onWorkspaceMutated={handleWorkspaceMutated}
+            onRecordEvent={recordEvent}
+          />
+        ) : utilityTab ? (
           <aside className="ol-utility-drawer" aria-label={`${utilityTab} panel`}>
             <div className="ol-utility-header">
               <span>
-                {utilityTab === "review"
-                  ? "Review & Track Changes"
-                  : utilityTab === "history"
-                    ? "Session History"
-                    : "Project AI Assistant"}
+                {utilityTab === "review" ? "Review & Track Changes" : "Session History"}
               </span>
               <button
                 type="button"
@@ -1482,39 +1503,21 @@ export function App() {
                     Phase 3 — Coauthor Review Layer
                   </span>
                 </>
-              ) : null}
-
-              {utilityTab === "history" ? (
-                historyEvents.length === 0 ? (
-                  <p style={{ margin: 0 }}>
-                    No saves or compiles in this session yet. Actions will appear here as you work.
-                  </p>
-                ) : (
-                  historyEvents.map((ev) => (
-                    <div key={ev.id} className="ol-history-item">
-                      <strong>{ev.label}</strong>
-                      <span>{ev.detail}</span>
-                      <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
-                        {ev.time}
-                      </span>
-                    </div>
-                  ))
-                )
-              ) : null}
-
-              {utilityTab === "chat" ? (
-                <>
-                  <p style={{ margin: 0 }}>
-                    Project-scoped AI coding &amp; manuscript assistant for{" "}
-                    <strong>{project?.name ?? "sample-project"}</strong>. In Phase 4, this panel
-                    will inspect data via the R/Python kernel, audit prose numbers against code, and
-                    propose tracked edits.
-                  </p>
-                  <span className="badge badge-blue" style={{ justifySelf: "start" }}>
-                    Phase 4 — AI Agent Harness
-                  </span>
-                </>
-              ) : null}
+              ) : historyEvents.length === 0 ? (
+                <p style={{ margin: 0 }}>
+                  No saves or compiles in this session yet. Actions will appear here as you work.
+                </p>
+              ) : (
+                historyEvents.map((ev) => (
+                  <div key={ev.id} className="ol-history-item">
+                    <strong>{ev.label}</strong>
+                    <span>{ev.detail}</span>
+                    <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
+                      {ev.time}
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
           </aside>
         ) : null}

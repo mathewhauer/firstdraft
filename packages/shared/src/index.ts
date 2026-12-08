@@ -177,6 +177,82 @@ export interface GitPushRequest {
   includePdf?: boolean;
 }
 
+// --- Freehand Minimal Agent Harness Contracts ---
+
+export type AgentProvider = "anthropic" | "openai" | "gemini";
+
+export interface AgentConfigPublic {
+  provider: AgentProvider;
+  model: string;
+  baseUrl: string;
+  hasApiKey: boolean;
+  apiKeySource: "env" | "config" | "none";
+  shellKind: "bash" | "powershell";
+  contextWindowTokens: number;
+}
+
+export interface AgentConfigUpdateRequest {
+  provider?: AgentProvider;
+  model?: string;
+  baseUrl?: string;
+  apiKey?: string;
+  contextWindowTokens?: number;
+}
+
+export interface AgentMeter {
+  turns: number;
+  elapsedMs: number;
+  inputTokens: number;
+  outputTokens: number;
+  contextTokensEstimate: number;
+  contextWindowTokens: number;
+  contextPercent: number;
+  estimatedCostUsd: number;
+}
+
+export interface AgentToolCallRecord {
+  id: string;
+  name: "shell";
+  command: string;
+  timeoutSeconds?: number;
+  ok?: boolean;
+  exitCode?: number | null;
+  stdout?: string;
+  stderr?: string;
+  durationMs?: number;
+  running?: boolean;
+}
+
+export interface AgentContextMessage {
+  id: string;
+  role: "user" | "assistant" | "tool";
+  content: string;
+  timestamp: string;
+  toolCalls?: AgentToolCallRecord[];
+  toolCallId?: string;
+  command?: string;
+  exitCode?: number | null;
+  durationMs?: number;
+}
+
+export interface AgentContextFile {
+  version: 1;
+  projectDir: string;
+  createdAt: string;
+  updatedAt: string;
+  meter: AgentMeter;
+  messages: AgentContextMessage[];
+}
+
+export type AgentStreamEvent =
+  | { type: "turn_start"; turn: number }
+  | { type: "assistant_text"; text: string }
+  | { type: "tool_start"; call: AgentToolCallRecord }
+  | { type: "tool_result"; call: AgentToolCallRecord; filesMayHaveChanged: boolean; pdfUpdated?: string | null }
+  | { type: "meter"; meter: AgentMeter }
+  | { type: "done"; context: AgentContextFile }
+  | { type: "error"; message: string };
+
 export interface ProjectFileEntry {
   path: string;
   name: string;

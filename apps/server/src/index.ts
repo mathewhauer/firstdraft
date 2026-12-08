@@ -3,6 +3,7 @@ import cors from "@fastify/cors";
 import Fastify from "fastify";
 import { zipSync } from "fflate";
 import type {
+  AgentConfigUpdateRequest,
   BibEntry,
   CloneProjectRequest,
   CreateEntryRequest,
@@ -22,12 +23,19 @@ import type {
   SmokeRuntime,
 } from "@vellum/shared";
 import { loadServerConfig } from "./config.js";
+import {
+  resolveAgentConfig,
+  saveAgentConfig,
+  toPublicAgentConfig,
+} from "./services/freehandConfig.js";
+import { FreehandHarness } from "./services/freehandHarness.js";
 import { GitSyncService } from "./services/gitSyncService.js";
 import { ProjectManager } from "./services/projectManager.js";
 
 const config = loadServerConfig();
 const gitSync = new GitSyncService();
 const projectManager = new ProjectManager(config, gitSync);
+const freehand = new FreehandHarness(projectManager);
 
 const app = Fastify({
   logger: {
@@ -174,6 +182,70 @@ app.post<{ Body: { includePdf?: boolean } }>("/api/git/gitignore", async (reques
     projectManager.getActiveProjectDir(),
     Boolean(request.body?.includePdf)
   );
+});
+
+// --- Freehand Minimal Agent Harness Endpoints ---
+
+app.get("/api/agent/config", async () => {
+  const [resolved, shell] = await Promise.all([
+    Promise.resolve(resolveAgentConfig()),
+    freehand.detectShell(),
+  ]);
+  return toPublicAgentConfig(resolved, shell.kind);
+});
+
+app.put<{ Body: AgentConfigUpdateRequest }>("/api/agent/config", async (request) => {
+  const [resolved, shell] = await Promise.all([
+    saveAgentConfig(request.body ?? {}),
+    freehand.detectShell(),
+  ]);
+  return toPublicAgentConfig(resolved, shell.kind);
+});
+
+app.get("/api/agent/context", async () => {
+  return freehand.loadContext(projectManager.getActiveProjectDir());
+});
+
+app.delete("/api/agent/context", async () => {
+  return freehand.clearContext(projectManager.getActiveProjectDir());
+});
+
+app.post("/api/agent/abort", async () => {
+  return { aborted: freehand.abortActiveRun() };
+});
+
+app.post<{ Body: { message?: string } }>("/api/agent/chat", async (request, reply) => {
+  const message = request.body?.message?.trim();
+  if (!message) {
+    return reply.status(400).send({ error: "Missing required message" });
+  }
+
+  reply.hijack();
+  const res = reply.raw;
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache, no-transform",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no",
+  });
+
+  const writeEvent = (event: unknown) => {
+    if (!res.writableEnded) {
+      res.write(`data: ${JSON.stringify(event)}\n\n`);
+    }
+  };
+
+  request.raw.on("close", () => {
+    if (!res.writableEnded) {
+      freehand.abortActiveRun();
+    }
+  });
+
+  await freehand.runChatTurn(message, writeEvent);
+
+  if (!res.writableEnded) {
+    res.end();
+  }
 });
 
 // --- Active Project File & Render Endpoints ---
