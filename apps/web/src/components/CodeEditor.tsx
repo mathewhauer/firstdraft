@@ -8,6 +8,7 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView, keymap } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import type { ResolvedColorScheme } from "../hooks/useColorScheme";
+import { createQuartoHighlighting } from "./quartoDecorations";
 
 export interface CodeEditorHandle {
   scrollToLine: (lineNumber: number) => void;
@@ -46,7 +47,7 @@ const overleafLightTheme = EditorView.theme(
       borderLeftWidth: "2px",
     },
     ".cm-activeLine": {
-      backgroundColor: "#f1f5f9",
+      backgroundColor: "rgb(37 99 235 / 6%)",
     },
     ".cm-activeLineGutter": {
       backgroundColor: "#e2e8f0",
@@ -102,6 +103,17 @@ function languageExtensionFor(filePath: string | null): Extension {
   return markdown();
 }
 
+function quartoHighlightModeFor(filePath: string | null): "qmd" | "r" | "none" {
+  const lower = (filePath ?? "").toLowerCase();
+  if (lower.endsWith(".qmd") || lower.endsWith(".rmd") || lower.endsWith(".md")) {
+    return "qmd";
+  }
+  if (lower.endsWith(".r")) {
+    return "r";
+  }
+  return "none";
+}
+
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
   { filePath, value, onChange, colorScheme, fontSize, wordWrap, onSave, onCompile },
   ref
@@ -111,6 +123,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 
   const themeComp = useRef(new Compartment());
   const langComp = useRef(new Compartment());
+  const quartoComp = useRef(new Compartment());
   const fontComp = useRef(new Compartment());
   const wrapComp = useRef(new Compartment());
 
@@ -159,6 +172,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         shortcuts,
         updateListener,
         langComp.current.of(languageExtensionFor(filePath)),
+        quartoComp.current.of(createQuartoHighlighting(quartoHighlightModeFor(filePath))),
         themeComp.current.of(
           colorScheme === "dark" ? [oneDark, overleafDarkOverride] : overleafLightTheme
         ),
@@ -201,7 +215,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     const view = viewRef.current;
     if (!view) return;
     view.dispatch({
-      effects: langComp.current.reconfigure(languageExtensionFor(filePath)),
+      effects: [
+        langComp.current.reconfigure(languageExtensionFor(filePath)),
+        quartoComp.current.reconfigure(createQuartoHighlighting(quartoHighlightModeFor(filePath))),
+      ],
     });
   }, [filePath]);
 
