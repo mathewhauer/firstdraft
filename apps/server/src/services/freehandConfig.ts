@@ -27,25 +27,44 @@ export interface ResolvedAgentConfig {
 
 export const PROVIDER_DEFAULTS: Record<
   AgentProvider,
-  { model: string; baseUrl: string; contextWindowTokens: number; envKey: string }
+  { model: string; baseUrl: string; contextWindowTokens: number; envKey: string; suggestedModels: string[] }
 > = {
   gemini: {
-    model: "gemini-2.5-pro",
+    model: "gemini-4-neon",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
     contextWindowTokens: 1_000_000,
     envKey: "GEMINI_API_KEY",
+    suggestedModels: [
+      "gemini-4-neon",
+      "gemini-4-carbon",
+      "gemini-4-argon",
+      "gemini-4-hydrogen",
+      "gemini-3.8-flash",
+    ],
   },
   anthropic: {
-    model: "claude-sonnet-4-20250514",
+    model: "claude-sonnet-5-5",
     baseUrl: "https://api.anthropic.com/v1",
     contextWindowTokens: 200_000,
     envKey: "ANTHROPIC_API_KEY",
+    suggestedModels: [
+      "claude-sonnet-5-5",
+      "claude-opus-5-5",
+      "claude-fable-5-2",
+      "claude-haiku-5-5",
+    ],
   },
   openai: {
-    model: "gpt-4.1",
+    model: "gpt-6.2-sol",
     baseUrl: "https://api.openai.com/v1",
     contextWindowTokens: 1_000_000,
     envKey: "OPENAI_API_KEY",
+    suggestedModels: [
+      "gpt-6.2-sol",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
+      "gpt-6-luna",
+    ],
   },
 };
 

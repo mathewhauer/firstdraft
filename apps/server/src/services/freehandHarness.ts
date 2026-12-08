@@ -61,21 +61,15 @@ export function estimateCostUsd(
   let inPerM = 2.0;
   let outPerM = 8.0;
 
-  if (lower.includes("flash")) {
-    inPerM = 0.3;
-    outPerM = 2.5;
-  } else if (lower.includes("gemini-2.5-pro")) {
-    inPerM = 1.25;
-    outPerM = 10.0;
-  } else if (provider === "anthropic" && lower.includes("opus")) {
-    inPerM = 15.0;
-    outPerM = 75.0;
-  } else if (provider === "anthropic") {
-    inPerM = 3.0;
-    outPerM = 15.0;
-  } else if (lower.includes("mini")) {
+  if (lower.includes("flash") || lower.includes("hydrogen") || lower.includes("haiku") || lower.includes("luna")) {
     inPerM = 0.4;
-    outPerM = 1.6;
+    outPerM = 2.0;
+  } else if (lower.includes("carbon") || lower.includes("astra") || lower.includes("fable") || lower.includes("opus")) {
+    inPerM = 10.0;
+    outPerM = 40.0;
+  } else if (lower.includes("neon") || lower.includes("argon") || lower.includes("sonnet") || lower.includes("sol")) {
+    inPerM = 2.5;
+    outPerM = 12.0;
   }
 
   return Number(((inputTokens * inPerM + outputTokens * outPerM) / 1_000_000).toFixed(4));

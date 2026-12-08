@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import type { AgentContextMessage } from "@vellum/shared";
-import type { ResolvedAgentConfig } from "./freehandConfig.js";
+import { PROVIDER_DEFAULTS, type ResolvedAgentConfig } from "./freehandConfig.js";
 
 export interface ProviderToolCall {
   id: string;
@@ -411,4 +411,54 @@ export async function invokeFreehandModel(
     return callOpenAI(config, systemPrompt, messages, signal);
   }
   return callGemini(config, systemPrompt, messages, signal);
+}
+
+export async function listProviderModels(config: ResolvedAgentConfig): Promise<string[]> {
+  const defaults = PROVIDER_DEFAULTS[config.provider].suggestedModels;
+  const isLocal = config.baseUrl.includes("127.0.0.1") || config.baseUrl.includes("localhost");
+  if (!config.apiKey && !isLocal) {
+    return defaults;
+  }
+
+  try {
+    if (config.provider === "gemini") {
+      const res = await fetch(
+        `${config.baseUrl}/models?key=${encodeURIComponent(config.apiKey)}&pageSize=100`
+      );
+      if (!res.ok) return defaults;
+      const data = (await res.json()) as {
+        models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+      };
+      const live = (data.models ?? [])
+        .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
+        .map((m) => (m.name ?? "").replace(/^models\//, ""))
+        .filter((name) => name.startsWith("gemini-"));
+      return live.length > 0 ? [...new Set([...defaults.filter((d) => live.includes(d)), ...live])] : defaults;
+    }
+
+    if (config.provider === "anthropic") {
+      const res = await fetch(`${config.baseUrl}/models`, {
+        headers: {
+          "x-api-key": config.apiKey,
+          "anthropic-version": "2023-06-01",
+        },
+      });
+      if (!res.ok) return defaults;
+      const data = (await res.json()) as { data?: Array<{ id?: string }> };
+      const live = (data.data ?? []).map((m) => m.id ?? "").filter(Boolean);
+      return live.length > 0 ? live : defaults;
+    }
+
+    const headers: Record<string, string> = {};
+    if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`;
+    const res = await fetch(`${config.baseUrl}/models`, { headers });
+    if (!res.ok) return defaults;
+    const data = (await res.json()) as { data?: Array<{ id?: string }> };
+    const live = (data.data ?? [])
+      .map((m) => m.id ?? "")
+      .filter((id) => Boolean(id) && !/embedding|whisper|tts|moderation|dall-e|image/i.test(id));
+    return live.length > 0 ? live : defaults;
+  } catch {
+    return defaults;
+  }
 }

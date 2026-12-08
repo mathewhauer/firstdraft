@@ -30,21 +30,43 @@ interface AgentChatPanelProps {
   onRecordEvent: (label: string, detail: string) => void;
 }
 
-const PROVIDER_PRESETS: Record<AgentProvider, { label: string; model: string; baseUrl: string }> = {
+const PROVIDER_PRESETS: Record<
+  AgentProvider,
+  { label: string; model: string; baseUrl: string; models: string[] }
+> = {
   gemini: {
     label: "Google Gemini",
-    model: "gemini-2.5-pro",
+    model: "gemini-4-neon",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    models: [
+      "gemini-4-neon",
+      "gemini-4-carbon",
+      "gemini-4-argon",
+      "gemini-4-hydrogen",
+      "gemini-3.8-flash",
+    ],
   },
   anthropic: {
     label: "Anthropic Claude",
-    model: "claude-sonnet-4-20250514",
+    model: "claude-sonnet-5-5",
     baseUrl: "https://api.anthropic.com/v1",
+    models: [
+      "claude-sonnet-5-5",
+      "claude-opus-5-5",
+      "claude-fable-5-2",
+      "claude-haiku-5-5",
+    ],
   },
   openai: {
     label: "OpenAI / Compatible (Ollama, OpenRouter)",
-    model: "gpt-4.1",
+    model: "gpt-6.2-sol",
     baseUrl: "https://api.openai.com/v1",
+    models: [
+      "gpt-6.2-sol",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
+      "gpt-6-luna",
+    ],
   },
 };
 
@@ -114,6 +136,8 @@ export function AgentChatPanel({
   const [cfgBaseUrl, setCfgBaseUrl] = useState("");
   const [cfgApiKey, setCfgApiKey] = useState("");
   const [savingCfg, setSavingCfg] = useState(false);
+  const [liveModels, setLiveModels] = useState<string[]>([]);
+  const [fetchingModels, setFetchingModels] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -158,6 +182,22 @@ export function AgentChatPanel({
     setCfgProvider(next);
     setCfgModel(PROVIDER_PRESETS[next].model);
     setCfgBaseUrl(PROVIDER_PRESETS[next].baseUrl);
+    setLiveModels([]);
+  };
+
+  const handleFetchModels = async () => {
+    setFetchingModels(true);
+    try {
+      const res = await fetch("/api/agent/models");
+      if (res.ok) {
+        const data = (await res.json()) as { models?: string[] };
+        if (data.models && data.models.length > 0) {
+          setLiveModels(data.models);
+        }
+      }
+    } finally {
+      setFetchingModels(false);
+    }
   };
 
   const handleSaveConfig = async (e: React.FormEvent) => {
@@ -376,14 +416,33 @@ export function AgentChatPanel({
             </select>
           </div>
           <div className="ol-menu-field">
-            <label htmlFor="agent-model">Model</label>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <label htmlFor="agent-model">Model</label>
+              <button
+                type="button"
+                className="ol-icon-btn ol-icon-btn-sm"
+                style={{ fontSize: "11px", paddingInline: "0.35rem" }}
+                disabled={fetchingModels}
+                onClick={() => void handleFetchModels()}
+              >
+                {fetchingModels ? "Loading…" : "Fetch live list"}
+              </button>
+            </div>
             <input
               id="agent-model"
               className="ol-input"
               type="text"
+              list="agent-model-presets"
               value={cfgModel}
               onChange={(e) => setCfgModel(e.target.value)}
             />
+            <datalist id="agent-model-presets">
+              {(liveModels.length > 0 ? liveModels : PROVIDER_PRESETS[cfgProvider].models).map(
+                (m) => (
+                  <option key={m} value={m} />
+                )
+              )}
+            </datalist>
           </div>
           <div className="ol-menu-field">
             <label htmlFor="agent-baseurl">Base URL (or local Ollama)</label>

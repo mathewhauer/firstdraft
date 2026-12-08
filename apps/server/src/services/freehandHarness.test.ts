@@ -21,7 +21,7 @@ describe("Freehand minimal agent harness", () => {
   });
 
   it("formats live meter telemetry cleanly", () => {
-    const cost = estimateCostUsd("gemini", "gemini-2.5-pro", 10_000, 1_000);
+    const cost = estimateCostUsd("gemini", "gemini-4-neon", 10_000, 1_000);
     expect(cost).toBeGreaterThan(0);
 
     const line = formatMeterLine({

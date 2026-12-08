@@ -29,6 +29,7 @@ import {
   toPublicAgentConfig,
 } from "./services/freehandConfig.js";
 import { FreehandHarness } from "./services/freehandHarness.js";
+import { listProviderModels } from "./services/freehandProviders.js";
 import { GitSyncService } from "./services/gitSyncService.js";
 import { ProjectManager } from "./services/projectManager.js";
 
@@ -200,6 +201,12 @@ app.put<{ Body: AgentConfigUpdateRequest }>("/api/agent/config", async (request)
     freehand.detectShell(),
   ]);
   return toPublicAgentConfig(resolved, shell.kind);
+});
+
+app.get("/api/agent/models", async () => {
+  const resolved = resolveAgentConfig();
+  const models = await listProviderModels(resolved);
+  return { provider: resolved.provider, models };
 });
 
 app.get("/api/agent/context", async () => {
