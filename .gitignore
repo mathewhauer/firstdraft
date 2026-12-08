@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Local env & overrides
+.env
+.env.local
+.env.*.local
+vellum.config.json
+
+# Vellum runtime metadata & caches
+.vellum/
+**/.vellum/
+
+# Quarto / R / Python generated artifacts
+*_files/
+*_cache/
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+.Rhistory
+.RData
+.Rproj.user/
+__pycache__/
+*.pyc
+.venv/
+sample-project/MainText.pdf
+sample-project/MainText.html
+sample-project/MainText.docx
+sample-project/MainText.tex
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp

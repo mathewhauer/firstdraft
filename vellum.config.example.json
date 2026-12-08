@@ -1,0 +1,11 @@
+{
+  "projectDir": "./sample-project",
+  "port": 4173,
+  "toolchains": {
+    "rscript": null,
+    "quarto": null,
+    "python": null,
+    "uv": null,
+    "latex": null
+  }
+}

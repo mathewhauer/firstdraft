@@ -1,0 +1,16 @@
+---
+title: "Hello Vellum (R Parity Template)"
+format: pdf
+---
+
+Minimal "lorem ipsum" starter template verifying **R** execution inside Vellum.
+
+```{r}
+#| label: hello-r
+greeting <- "Hello from Vellum (R)!"
+cat(greeting, "\n")
+values <- c(10, 20, 30, 40)
+cat("Mean value:", mean(values), "\n")
+```
+
+Inline check: `r paste("R runtime ok — mean =", mean(c(10, 20, 30, 40)))`.

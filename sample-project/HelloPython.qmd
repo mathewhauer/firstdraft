@@ -1,0 +1,15 @@
+---
+title: "Hello Vellum (Python Parity Template)"
+jupyter: python3
+format: pdf
+---
+
+Minimal "lorem ipsum" starter template verifying **Python** execution inside Vellum.
+
+```{python}
+#| label: hello-python
+greeting = "Hello from Vellum (Python)!"
+print(greeting)
+values = [10, 20, 30, 40]
+print(f"Mean value: {sum(values) / len(values):.1f}")
+```
