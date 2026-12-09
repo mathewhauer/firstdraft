@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   CheckCircle2,
   ChevronDown,
@@ -84,7 +86,13 @@ const PROVIDER_PRESETS: Record<
 };
 
 function ShellCallCard({ call }: { call: AgentToolCallRecord }) {
-  const [expanded, setExpanded] = useState(Boolean(call.running || call.ok === false));
+  const [expanded, setExpanded] = useState(Boolean(call.ok === false));
+
+  useEffect(() => {
+    if (call.ok === false) {
+      setExpanded(true);
+    }
+  }, [call.ok]);
 
   const output = [call.stdout, call.stderr].filter(Boolean).join("\n").trim();
 
@@ -119,8 +127,74 @@ function ShellCallCard({ call }: { call: AgentToolCallRecord }) {
 
       {expanded ? (
         <pre className="agent-tool-output">
-          {call.running ? "Running command in project directory…" : output || "(no output)"}
+          {call.running ? "Running in project directory…" : output || "(no output)"}
         </pre>
+      ) : null}
+    </div>
+  );
+}
+
+function ToolCallGroup({
+  calls,
+  toolResultById,
+}: {
+  calls: AgentToolCallRecord[];
+  toolResultById: Map<string, AgentContextMessage>;
+}) {
+  const anyFailed = calls.some((tc) => {
+    const res = toolResultById.get(tc.id);
+    return res ? res.exitCode !== 0 : tc.ok === false;
+  });
+  const [open, setOpen] = useState(calls.length <= 2 || anyFailed);
+
+  const mergedCalls = calls.map((tc) => {
+    const resultMsg = toolResultById.get(tc.id);
+    if (!resultMsg) return tc;
+    return {
+      ...tc,
+      running: false,
+      ok: resultMsg.exitCode === 0,
+      exitCode: resultMsg.exitCode,
+      durationMs: resultMsg.durationMs,
+      stdout: resultMsg.content,
+    };
+  });
+
+  if (mergedCalls.length <= 2) {
+    return (
+      <div className="agent-tool-list">
+        {mergedCalls.map((call) => (
+          <ShellCallCard key={call.id} call={call} />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="agent-tool-group">
+      <button
+        type="button"
+        className="agent-tool-group-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {open ? (
+          <ChevronDown size={13} aria-hidden="true" />
+        ) : (
+          <ChevronRight size={13} aria-hidden="true" />
+        )}
+        <Terminal size={12} className="agent-tool-icon" aria-hidden="true" />
+        <span>
+          {mergedCalls.length} tool actions
+          {anyFailed ? " (1+ failed)" : ""}
+        </span>
+      </button>
+      {open ? (
+        <div className="agent-tool-list">
+          {mergedCalls.map((call) => (
+            <ShellCallCard key={call.id} call={call} />
+          ))}
+        </div>
       ) : null}
     </div>
   );
@@ -559,24 +633,26 @@ export function AgentChatPanel({
                   key={msg.id}
                   className={`agent-msg ${msg.role === "user" ? "agent-msg-user" : "agent-msg-assistant"}`}
                 >
-                  {msg.content ? <div className="agent-msg-text">{msg.content}</div> : null}
                   {msg.toolCalls && msg.toolCalls.length > 0 ? (
-                    <div className="agent-tool-list">
-                      {msg.toolCalls.map((tc) => {
-                        const resultMsg = toolResultById.get(tc.id);
-                        const merged: AgentToolCallRecord = resultMsg
-                          ? {
-                              ...tc,
-                              running: false,
-                              ok: resultMsg.exitCode === 0,
-                              exitCode: resultMsg.exitCode,
-                              durationMs: resultMsg.durationMs,
-                              stdout: resultMsg.content,
-                            }
-                          : tc;
-                        return <ShellCallCard key={tc.id} call={merged} />;
-                      })}
-                    </div>
+                    <ToolCallGroup calls={msg.toolCalls} toolResultById={toolResultById} />
+                  ) : null}
+                  {msg.content ? (
+                    msg.role === "assistant" ? (
+                      <div className="agent-msg-text agent-markdown">
+                        <ReactMarkdown
+                          remarkPlugins={[remarkGfm]}
+                          components={{
+                            a: ({ node: _node, ...props }) => (
+                              <a {...props} target="_blank" rel="noreferrer" />
+                            ),
+                          }}
+                        >
+                          {msg.content}
+                        </ReactMarkdown>
+                      </div>
+                    ) : (
+                      <div className="agent-msg-text">{msg.content}</div>
+                    )
                   ) : null}
                 </div>
               );

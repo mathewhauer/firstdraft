@@ -88,6 +88,63 @@ function truncateOutput(text: string): string {
   return `${text.slice(0, half)}\n\n... [truncated ${text.length - MAX_TOOL_OUTPUT_CHARS} chars] ...\n\n${text.slice(-half)}`;
 }
 
+function formatAgyToolLabel(
+  toolName: string,
+  params: Record<string, unknown> | undefined,
+  projectDir: string
+): string {
+  const shortenPath = (raw: unknown): string => {
+    if (typeof raw !== "string" || !raw.trim()) return "";
+    const normalized = raw.trim();
+    const rel = path.relative(projectDir, normalized);
+    if (rel && !rel.startsWith("..") && !path.isAbsolute(rel)) {
+      return rel.replace(/\\/g, "/");
+    }
+    return path.basename(normalized);
+  };
+
+  if (toolName === "run_command") {
+    const cmd = params?.CommandLine ?? params?.command;
+    if (typeof cmd === "string" && cmd.trim()) {
+      return cmd.trim();
+    }
+  }
+
+  if (
+    toolName === "view_file" ||
+    toolName === "read_file" ||
+    toolName === "write_to_file" ||
+    toolName === "replace_file_content" ||
+    toolName === "multi_replace_file_content" ||
+    toolName === "sed_file"
+  ) {
+    const target = shortenPath(
+      params?.TargetFile ?? params?.AbsolutePath ?? params?.Path ?? params?.path
+    );
+    const verb =
+      toolName === "view_file" || toolName === "read_file"
+        ? "read"
+        : toolName === "write_to_file"
+          ? "write"
+          : "edit";
+    return target ? `${verb}: ${target}` : verb;
+  }
+
+  if (toolName === "list_dir" || toolName === "find_by_name") {
+    const dir = shortenPath(params?.DirectoryPath ?? params?.SearchDirectory);
+    return dir ? `${toolName}: ${dir}` : toolName;
+  }
+
+  if (toolName === "grep_search" || toolName === "search_web") {
+    const q = params?.Query ?? params?.query;
+    if (typeof q === "string" && q.trim()) {
+      return `${toolName}: ${q.trim()}`;
+    }
+  }
+
+  return toolName.replace(/_/g, " ");
+}
+
 function snapshotPdfMtimes(projectDir: string): Map<string, number> {
   const out = new Map<string, number>();
   try {
@@ -477,6 +534,12 @@ export class FreehandHarness {
             command?: string;
             output?: string;
             duration_seconds?: number;
+            tool_info?: {
+              name?: string;
+              parameters?: Record<string, unknown>;
+              output?: string;
+              error?: string;
+            };
             usage?: {
               input_tokens?: number;
               output_tokens?: number;
@@ -495,11 +558,12 @@ export class FreehandHarness {
           } else if (su.step_type && su.step_type !== "user_input") {
             const idx = su.step_index ?? stepCalls.size + 1;
             const existing = stepCalls.get(idx);
+            const toolName = su.tool_info?.name || su.tool_name || su.step_type;
             const label =
               su.command ||
+              formatAgyToolLabel(toolName, su.tool_info?.parameters, projectDir) ||
               su.summary ||
-              su.tool_name ||
-              su.step_type.replace(/_/g, " ");
+              toolName.replace(/_/g, " ");
 
             if (!existing) {
               const record: AgentToolCallRecord = {
@@ -510,18 +574,26 @@ export class FreehandHarness {
               };
               stepCalls.set(idx, record);
               emit({ type: "tool_start", call: record });
+            } else if (label && existing.command !== label) {
+              existing.command = label;
             }
 
-            if (su.state === "DONE") {
+            if (su.state === "DONE" || su.state === "ERROR") {
               const rec = stepCalls.get(idx);
-              if (rec && rec.running) {
+              if (rec) {
+                const rawOutput = su.tool_info?.output ?? su.output ?? "";
+                const rawError = su.tool_info?.error ?? "";
+                const exitMatch = rawOutput.match(/Command exited with code (\d+)/i);
+                const parsedExit = exitMatch?.[1] ? Number.parseInt(exitMatch[1], 10) : 0;
+
                 rec.running = false;
-                rec.ok = true;
-                rec.exitCode = 0;
+                rec.exitCode = su.state === "ERROR" ? 1 : parsedExit;
+                rec.ok = su.state !== "ERROR" && !rawError && parsedExit === 0;
                 rec.durationMs = su.duration_seconds
                   ? Math.round(su.duration_seconds * 1000)
                   : undefined;
-                if (su.output) rec.stdout = truncateOutput(su.output);
+                if (rawOutput) rec.stdout = truncateOutput(rawOutput.trim());
+                if (rawError) rec.stderr = truncateOutput(rawError.trim());
                 const pdfUpdated = checkPdfDelta();
                 emit({
                   type: "tool_result",
