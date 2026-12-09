@@ -7,7 +7,7 @@ import type {
   CreateProjectRequest,
   ProjectRecord,
   ProjectsListResponse,
-} from "@vellum/shared";
+} from "@firstdraft/shared";
 import { LocalProcessAdapter } from "../adapters/localProcessAdapter.js";
 import { LocalStorageAdapter } from "../adapters/localStorageAdapter.js";
 import { REPO_ROOT, type ResolvedServerConfig } from "../config.js";
@@ -35,7 +35,7 @@ const SAMPLE_PROJECT_DIR = path.join(REPO_ROOT, "sample-project");
 const COPY_SKIP_NAMES = new Set([
   ".git",
   ".quarto",
-  ".vellum",
+  ".firstdraft",
   "node_modules",
   ".Rproj.user",
   "__pycache__",
@@ -100,7 +100,7 @@ export class ProjectManager {
   constructor(config: ResolvedServerConfig, gitSync: GitSyncService) {
     this.baseConfig = config;
     this.gitSync = gitSync;
-    this.registryPath = path.join(config.projectsRoot, ".vellum-projects.json");
+    this.registryPath = path.join(config.projectsRoot, ".firstdraft-projects.json");
 
     this.activeProjectDir = path.resolve(config.projectDir);
     this.activeProjectId = makeProjectId(this.activeProjectDir);
@@ -336,7 +336,7 @@ export class ProjectManager {
       }
       await fsp.writeFile(
         path.join(targetDir, "MainText.qmd"),
-        `---\ntitle: "${req.name.trim()}"\nblinded: 0\nauthors:\n  - name: "Author Name"\n    affiliation: "Department, University"\nkeywords:\n  - Keyword One\n  - Keyword Two\nabstract: |\n  Write your manuscript abstract here.\nbibliography: references.bib\nformat:\n  pdf:\n    template: template/asa-article.tex\n    pdf-engine: pdflatex\n    cite-method: natbib\n    biblio-style: apalike\n    number-sections: true\n  typst:\n    toc: false\n---\n\n# Introduction\n\nStart writing your reproducible manuscript here.\n\n\`\`\`{r}\n#| label: hello-r\n#| echo: false\ncat("Hello from Vellum!\\n")\n\`\`\`\n`,
+        `---\ntitle: "${req.name.trim()}"\nblinded: 0\nauthors:\n  - name: "Author Name"\n    affiliation: "Department, University"\nkeywords:\n  - Keyword One\n  - Keyword Two\nabstract: |\n  Write your manuscript abstract here.\nbibliography: references.bib\nformat:\n  pdf:\n    template: template/asa-article.tex\n    pdf-engine: pdflatex\n    cite-method: natbib\n    biblio-style: apalike\n    number-sections: true\n  typst:\n    toc: false\n---\n\n# Introduction\n\nStart writing your reproducible manuscript here.\n\n\`\`\`{r}\n#| label: hello-r\n#| echo: false\ncat("Hello from FirstDraft!\\n")\n\`\`\`\n`,
         "utf8"
       );
       await fsp.writeFile(path.join(targetDir, "references.bib"), "", "utf8");

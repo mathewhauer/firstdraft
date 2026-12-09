@@ -20,7 +20,7 @@ importers:
       '@fastify/cors':
         specifier: ^11.0.0
         version: 11.4.3
-      '@vellum/shared':
+      '@firstdraft/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       fastify:
@@ -69,7 +69,7 @@ importers:
       '@codemirror/view':
         specifier: ^6.36.5
         version: 6.44.2
-      '@vellum/shared':
+      '@firstdraft/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       codemirror:

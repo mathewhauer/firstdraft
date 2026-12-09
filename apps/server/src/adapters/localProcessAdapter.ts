@@ -12,7 +12,7 @@ import type {
   SmokeTestResult,
   ToolchainInfo,
   ToolchainSource,
-} from "@vellum/shared";
+} from "@firstdraft/shared";
 import type { ResolvedServerConfig } from "../config.js";
 
 const execFileAsync = promisify(execFile);
@@ -270,7 +270,7 @@ export class LocalProcessAdapter implements ExecutionAdapter {
   private async detectR(): Promise<ToolchainInfo> {
     const candidates = collectCandidates(
       this.config.toolchains.rscript,
-      "VELLUM_RSCRIPT",
+      "FIRSTDRAFT_RSCRIPT",
       ["Rscript"],
       discoverRscriptCandidates()
     );
@@ -295,14 +295,14 @@ export class LocalProcessAdapter implements ExecutionAdapter {
       path: null,
       version: null,
       source: "missing",
-      notes: "Install R or set VELLUM_RSCRIPT in vellum.config.json.",
+      notes: "Install R or set FIRSTDRAFT_RSCRIPT in firstdraft.config.json.",
     };
   }
 
   private async detectQuarto(): Promise<ToolchainInfo> {
     const candidates = collectCandidates(
       this.config.toolchains.quarto,
-      "VELLUM_QUARTO",
+      "FIRSTDRAFT_QUARTO",
       ["quarto"],
       discoverQuartoCandidates()
     );
@@ -327,14 +327,14 @@ export class LocalProcessAdapter implements ExecutionAdapter {
       path: null,
       version: null,
       source: "missing",
-      notes: "Install Quarto CLI or set VELLUM_QUARTO in vellum.config.json.",
+      notes: "Install Quarto CLI or set FIRSTDRAFT_QUARTO in firstdraft.config.json.",
     };
   }
 
   private async detectUv(): Promise<ToolchainInfo> {
     const candidates = collectCandidates(
       this.config.toolchains.uv,
-      "VELLUM_UV",
+      "FIRSTDRAFT_UV",
       ["uv"],
       discoverUvCandidates()
     );
@@ -366,7 +366,7 @@ export class LocalProcessAdapter implements ExecutionAdapter {
   private async detectPython(uv: ToolchainInfo): Promise<ToolchainInfo> {
     const candidates = collectCandidates(
       this.config.toolchains.python,
-      "VELLUM_PYTHON",
+      "FIRSTDRAFT_PYTHON",
       ["python3", "python"],
       discoverPythonCandidates()
     );
@@ -421,7 +421,7 @@ export class LocalProcessAdapter implements ExecutionAdapter {
   private async detectLatex(quarto: ToolchainInfo): Promise<ToolchainInfo> {
     const candidates = collectCandidates(
       this.config.toolchains.latex,
-      "VELLUM_LATEX",
+      "FIRSTDRAFT_LATEX",
       ["xelatex", "pdflatex"],
       discoverLatexCandidates()
     );
@@ -483,7 +483,7 @@ export class LocalProcessAdapter implements ExecutionAdapter {
         };
       }
       const code =
-        'cat("Hello from Vellum (R)!\\n"); vals <- c(10, 20, 30, 40); cat(sprintf("Mean value: %.1f\\n", mean(vals)))';
+        'cat("Hello from FirstDraft (R)!\\n"); vals <- c(10, 20, 30, 40); cat(sprintf("Mean value: %.1f\\n", mean(vals)))';
       const outcome = await runCommand(rToolchain.path, ["-e", code], {
         cwd: this.config.projectDir,
         timeoutMs: 15_000,
@@ -502,7 +502,7 @@ export class LocalProcessAdapter implements ExecutionAdapter {
     const uvToolchain = await this.detectUv();
     const pythonToolchain = await this.detectPython(uvToolchain);
     const pyCode =
-      'print("Hello from Vellum (Python)!"); vals = [10, 20, 30, 40]; print(f"Mean value: {sum(vals)/len(vals):.1f}")';
+      'print("Hello from FirstDraft (Python)!"); vals = [10, 20, 30, 40]; print(f"Mean value: {sum(vals)/len(vals):.1f}")';
 
     if (pythonToolchain.available && pythonToolchain.path) {
       const outcome = await runCommand(pythonToolchain.path, ["-c", pyCode], {

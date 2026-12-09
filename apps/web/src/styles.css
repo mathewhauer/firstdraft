@@ -1891,10 +1891,10 @@ body {
 }
 
 .spin {
-  animation: vellum-spin 0.9s linear infinite;
+  animation: firstdraft-spin 0.9s linear infinite;
 }
 
-@keyframes vellum-spin {
+@keyframes firstdraft-spin {
   to {
     transform: rotate(360deg);
   }

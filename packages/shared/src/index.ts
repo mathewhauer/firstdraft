@@ -11,7 +11,7 @@ export interface ToolchainInfo {
 
 export interface HealthResponse {
   status: "ok" | "degraded";
-  service: "vellum-server";
+  service: "firstdraft-server";
   version: string;
   timestamp: string;
   platform: string;
@@ -339,7 +339,7 @@ export type DocumentBlock =
   | RawLatexBlock
   | IncludeBlock;
 
-export interface VellumConfig {
+export interface FirstDraftConfig {
   projectDir?: string;
   projectsRoot?: string;
   port?: number;

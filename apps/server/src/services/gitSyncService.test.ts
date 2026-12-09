@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "../config.js";
 import {
   buildAcademicGitignoreBlock,
-  isInsideVellumAppRepo,
+  isInsideFirstDraftAppRepo,
   parseGitPorcelainStatus,
   sanitizeRepoName,
 } from "./gitSyncService.js";
@@ -28,9 +28,9 @@ describe("GitSyncService helpers", () => {
     ]);
   });
 
-  it("protects the Vellum app repo from accidental per-project commits", () => {
-    expect(isInsideVellumAppRepo(path.join(REPO_ROOT, "sample-project"))).toBe(true);
-    expect(isInsideVellumAppRepo(path.resolve(REPO_ROOT, "..", "vellum-projects", "my-paper"))).toBe(
+  it("protects the FirstDraft app repo from accidental per-project commits", () => {
+    expect(isInsideFirstDraftAppRepo(path.join(REPO_ROOT, "sample-project"))).toBe(true);
+    expect(isInsideFirstDraftAppRepo(path.resolve(REPO_ROOT, "..", "firstdraft-projects", "my-paper"))).toBe(
       false
     );
   });

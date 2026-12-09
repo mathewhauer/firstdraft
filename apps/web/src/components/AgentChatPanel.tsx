@@ -21,7 +21,7 @@ import type {
   AgentProvider,
   AgentStreamEvent,
   AgentToolCallRecord,
-} from "@vellum/shared";
+} from "@firstdraft/shared";
 
 interface AgentChatPanelProps {
   projectName: string;
@@ -522,7 +522,7 @@ export function AgentChatPanel({
             </p>
             <p style={{ margin: 0 }}>
               1 <code>shell</code> tool in <code>{projectName}</code> + self-managed memory (
-              <code>.vellum/agent-context.json</code>) + live meter. Ask the agent to write scripts,
+              <code>.firstdraft/agent-context.json</code>) + live meter. Ask the agent to write scripts,
               download datasets, edit <code>MainText.qmd</code>, or compile PDFs.
             </p>
             <div className="agent-quick-prompts">
@@ -632,7 +632,7 @@ export function AgentChatPanel({
         <div className="agent-composer-bar">
           <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
             {config ? `${config.provider} · ${config.model}` : "Loading…"}
-            {context ? ` · .vellum/agent-context.json` : ""}
+            {context ? ` · .firstdraft/agent-context.json` : ""}
           </span>
           {running ? (
             <button type="button" className="ol-btn-secondary" onClick={() => void handleAbort()}>

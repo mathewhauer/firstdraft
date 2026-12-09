@@ -6,7 +6,7 @@ import type {
   AgentConfigPublic,
   AgentConfigUpdateRequest,
   AgentProvider,
-} from "@vellum/shared";
+} from "@firstdraft/shared";
 import { REPO_ROOT } from "../config.js";
 
 export interface StoredAgentConfig {
@@ -90,12 +90,12 @@ export const PROVIDER_DEFAULTS: Record<
   },
 };
 
-const CONFIG_PATH = path.join(REPO_ROOT, "vellum.config.json");
+const CONFIG_PATH = path.join(REPO_ROOT, "firstdraft.config.json");
 
 export function detectAntigravityBinary(): string | null {
   const candidates: string[] = [];
-  if (process.env.VELLUM_AGY_BIN) {
-    candidates.push(process.env.VELLUM_AGY_BIN);
+  if (process.env.FIRSTDRAFT_AGY_BIN) {
+    candidates.push(process.env.FIRSTDRAFT_AGY_BIN);
   }
 
   const pathDirs = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
@@ -171,7 +171,7 @@ export function resolveAgentConfig(): ResolvedAgentConfig {
   const stored = (raw.agent ?? {}) as StoredAgentConfig;
 
   let provider: AgentProvider = stored.provider ?? (antigravityBinary ? "antigravity" : "gemini");
-  const envProvider = getEnv("VELLUM_AGENT_PROVIDER").toLowerCase();
+  const envProvider = getEnv("FIRSTDRAFT_AGENT_PROVIDER").toLowerCase();
   if (
     envProvider === "antigravity" ||
     envProvider === "gemini" ||
@@ -187,10 +187,10 @@ export function resolveAgentConfig(): ResolvedAgentConfig {
   }
 
   const defaults = PROVIDER_DEFAULTS[provider];
-  const model = stored.model?.trim() || getEnv("VELLUM_AGENT_MODEL") || defaults.model;
+  const model = stored.model?.trim() || getEnv("FIRSTDRAFT_AGENT_MODEL") || defaults.model;
   const baseUrl = (
     stored.baseUrl?.trim() ||
-    getEnv("VELLUM_AGENT_BASE_URL") ||
+    getEnv("FIRSTDRAFT_AGENT_BASE_URL") ||
     defaults.baseUrl
   ).replace(/\/+$/, "");
 

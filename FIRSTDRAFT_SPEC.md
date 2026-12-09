@@ -1,10 +1,10 @@
-# Vellum — Product Vision, Architecture, & MVP Blueprint
+# FirstDraft — Product Vision, Architecture, & MVP Blueprint
 
 > **One-line pitch:** *Overleaf's true simultaneous multiplayer + Quarto/RMarkdown's end-to-end executable reproducibility + Cursor's AI agent harness — built specifically for scientific manuscripts.*
 
 ---
 
-## 1. The Problem Vellum Solves
+## 1. The Problem FirstDraft Solves
 
 Modern quantitative and interdisciplinary research (demography, climate science, economics, sociology, epidemiology, computational biology, etc.) is stuck in a broken triangle between **reproducibility**, **real-time collaboration**, and **AI-assisted workflows**:
 
@@ -15,7 +15,7 @@ Modern quantitative and interdisciplinary research (demography, climate science,
 | **Microsoft Word / Google Docs** | No | Yes (Docs) / Partial (Word) | Yes | No |
 | **Overleaf** | No (LaTeX only, no R/Python runtime) | **Yes** | Partial (Visual Mode) | No |
 | **CoCalc** | Yes | Yes | No (heavy Linux desktop UX) | No |
-| **Vellum (Target)** | **Yes** | **Yes** | **Yes** | **Yes** |
+| **FirstDraft (Target)** | **Yes** | **Yes** | **Yes** | **Yes** |
 
 ### Why Existing Workarounds Fail in Practice
 In real multi-author academic projects:
@@ -54,7 +54,7 @@ In real multi-author academic projects:
 
 5. **AI Agent as a First-Class Multiplayer Collaborator (Harness API)**
    - An AI agent should not just blindly edit static text files on disk.
-   - In Vellum, an agent attaches over an API with:
+   - In FirstDraft, an agent attaches over an API with:
      - **CRDT document access** (joins the room with its own cursor/badge, leaves inline comments, proposes non-destructive tracked changes, or edits code chunks when permitted),
      - **Kernel/runtime access** (runs R/Python chunks, inspects dataframes/units/ranges, checks code-vs-prose consistency), and
      - **Compiler/PDF access** (compiles the document and reads compiler logs and rendered PDF pages/figures).
@@ -90,7 +90,7 @@ flowchart TB
         AG["AI Agent Client (Harness API / MCP)\nReads Doc + Runs Kernel + Posts Suggestions"]
     end
 
-    subgraph Server["Vellum Backend (Node.js / TypeScript)"]
+    subgraph Server["FirstDraft Backend (Node.js / TypeScript)"]
         WS["Yjs CRDT Sync & Awareness Server\n(WebSockets: live text, cursors, comments, suggestions)"]
         API["REST / SSE Harness API\n(/document, /chunks/run, /render, /suggestions, /comments)"]
         SER["Deterministic .qmd Serializer & Parser\n(Block CRDT <-> Clean Quarto .qmd on disk)"]
@@ -147,12 +147,12 @@ Instead, store the live document inside a `Y.Doc` as an **ordered array of typed
    - Live cursor positions, text selections, user display name, color, active mode (`source` | `visual`), and role (`author` | `coauthor` | `agent`).
 
 **Canonical Disk Serialization:**
-Whenever changes pause (debounced) or before compiling, `serializeToQmd(yDoc)` deterministically writes a clean, valid `MainText.qmd` to disk. Similarly, `parseQmdToYDoc(qmdString)` imports any existing `.qmd`/`.Rmd` into the structured CRDT—making it trivial to open existing research projects (like `Global-Carbon-Emissions`) in Vellum.
+Whenever changes pause (debounced) or before compiling, `serializeToQmd(yDoc)` deterministically writes a clean, valid `MainText.qmd` to disk. Similarly, `parseQmdToYDoc(qmdString)` imports any existing `.qmd`/`.Rmd` into the structured CRDT—making it trivial to open existing research projects (like `Global-Carbon-Emissions`) in FirstDraft.
 
 ### 5.2 Smart Execution & Caching Engine
 A major reason researchers hate re-knitting `.Rmd`/`.qmd` during writing is waiting 30–120 seconds for data-loading chunks (like reading a 100 MB `.RDS` file) just because they fixed a comma in the introduction.
 
-Vellum solves this with **two compilation tiers**:
+FirstDraft solves this with **two compilation tiers**:
 1. **Per-Chunk Execution + Content-Hash Cache:**
    - Each chunk computes a cache key from: `hash(chunk.code + referenced_source_files_hashes + upstream_chunk_hashes + data_file_mtimes)`.
    - Clicking **Run Chunk** executes that chunk (or only dirty upstream chunks) inside a persistent/managed R or Python session, returning stdout, stderr, inline values (`results_env.json`), and figure PNGs/PDFs immediately to the editor.
@@ -166,12 +166,12 @@ Vellum solves this with **two compilation tiers**:
 - **DOCX Export (`format: docx`):** One-click clean `.docx` export for journals that mandate Word submissions.
 
 ### 5.4 AI Agent Harness API (First-Class Multiplayer Peer)
-Designed so **any** AI agent (Antigravity, Claude Code, custom Python/TS agent, or an embedded Vellum sidebar assistant) can plug directly into a live project via REST + WebSocket (and optionally wrapped as an MCP server):
+Designed so **any** AI agent (Antigravity, Claude Code, custom Python/TS agent, or an embedded FirstDraft sidebar assistant) can plug directly into a live project via REST + WebSocket (and optionally wrapped as an MCP server):
 
 | Endpoint | Purpose |
 | :--- | :--- |
 | `GET /api/projects/:id/state` | Returns project file tree, structured blocks, full serialized `.qmd`, open comments, pending suggestions, and last compile status. |
-| `POST /api/projects/:id/presence` | Registers an agent in Yjs Awareness (shows `"Vellum Auditor (AI)"` cursor/indicator to human coauthors). |
+| `POST /api/projects/:id/presence` | Registers an agent in Yjs Awareness (shows `"FirstDraft Auditor (AI)"` cursor/indicator to human coauthors). |
 | `POST /api/projects/:id/comments` | Adds an inline comment anchored to a specific block/text span (e.g., flagging unit mismatch or citation drift). |
 | `POST /api/projects/:id/suggestions` | Proposes a non-destructive tracked edit (`replace`/`insert`/`delete`) with rationale; humans click Accept/Reject live in Visual or Source mode. |
 | `POST /api/projects/:id/blocks/:blockId` | Direct CRDT block update (for explicit user-directed edits). |
@@ -196,7 +196,7 @@ Designed so **any** AI agent (Antigravity, Claude Code, custom Python/TS agent, 
 - **Runtime:** Node.js (v24+ TypeScript via `tsx` or native Node TS strip-types)
 - **HTTP / API:** Fastify or Express (or Hono)
 - **WebSocket / Yjs Sync:** `ws` + `yjs` (`y-websocket` server protocol)
-- **Persistence (MVP):** Local filesystem (`StorageAdapter` reading/writing real project folders + `.vellum/` metadata/cache directory for Yjs snapshots, comments, and chunk caches)
+- **Persistence (MVP):** Local filesystem (`StorageAdapter` reading/writing real project folders + `.firstdraft/` metadata/cache directory for Yjs snapshots, comments, and chunk caches)
 - **Execution (MVP):** `LocalProcessAdapter` spawning `Rscript`, `python`/`uv`, and `quarto`
 
 ### Shared Package (`packages/shared`)
@@ -216,7 +216,7 @@ Already checked on this Windows workstation (`2026-12-07`):
 - **Missing from `PATH` (to install or configure in Phase 0):**
   - `npm` / `pnpm` (install Node.js LTS or Corepack/pnpm so Vite/React/TipTap/Yjs dependencies install cleanly).
   - LaTeX (`pdflatex` / `xelatex`): either use Quarto's built-in **Typst** for immediate zero-config PDFs in the MVP and/or run `quarto install tinytex` for full LaTeX PDF support.
-- **Auto-detection:** The `LocalProcessAdapter` should automatically probe both `PATH` and standard RStudio/R/Quarto Windows install directories (`C:\Program Files\RStudio\resources\app\bin\quarto\bin\quarto.exe`, `C:\Program Files\R\*\bin\Rscript.exe`) with override fields in a `.env` or `vellum.config.json`.
+- **Auto-detection:** The `LocalProcessAdapter` should automatically probe both `PATH` and standard RStudio/R/Quarto Windows install directories (`C:\Program Files\RStudio\resources\app\bin\quarto\bin\quarto.exe`, `C:\Program Files\R\*\bin\Rscript.exe`) with override fields in a `.env` or `firstdraft.config.json`.
 
 ---
 
@@ -225,7 +225,7 @@ Already checked on this Windows workstation (`2026-12-07`):
 ### Phase 0 — Project Scaffold & Toolchain Verification
 - Initialize workspace structure:
   ```text
-  vellum/
+  firstdraft/
   ├── apps/
   │   ├── web/          # Vite + React + TipTap + CodeMirror + PDF.js
   │   └── server/       # Node TS: Yjs WS server + REST API + LocalProcessAdapter
@@ -233,14 +233,14 @@ Already checked on this Windows workstation (`2026-12-07`):
   │   └── shared/       # Shared types + .qmd parser/serializer + unit tests
   ├── sample-project/   # Tiny reproducible .qmd manuscript (R + Python + plot + inline val + bib)
   ├── package.json
-  └── VELLUM_SPEC.md
+  └── FIRSTDRAFT_SPEC.md
   ```
 - Verify `pnpm` (or `npm`), `Rscript`, `quarto`, and `uv`/Python detection on startup via a `GET /api/health` endpoint showing detected runtime versions.
 - **Done when:** `pnpm dev` launches both server and web UI cleanly and `/api/health` reports R, Quarto, and Python status.
 
 ### Phase 1 — True Multiplayer Core & Dual View (Source + Visual)
 - Implement `.qmd` ↔ Block AST parser & serializer in `packages/shared` with comprehensive unit tests (round-trip preservation of YAML, `{r}`/`{python}` chunks, `$$` equations, inline `` `r ...` ``, and `@citations`).
-- Implement Yjs WebSocket sync server with debounced `.qmd` persistence to disk and `.vellum/state.yjs` binary snapshots.
+- Implement Yjs WebSocket sync server with debounced `.qmd` persistence to disk and `.firstdraft/state.yjs` binary snapshots.
 - Build the 3-pane UI with an instant **Source Mode ↔ Visual Mode** toggle:
   - Source Mode edits all blocks with syntax highlighting and live multiplayer cursors.
   - Visual Mode renders formatted prose, KaTeX equations, inline computed value chips, and **locked/collapsed code-chunk pills** with live multiplayer cursors.
@@ -267,7 +267,7 @@ Already checked on this Windows workstation (`2026-12-07`):
 - **Demo / Verification:** Trigger a demo agent script via the API that inspects a dataset via `/kernel/eval`, notices a prose number doesn't match the computed value, posts a live anchored **comment**, and submits a **tracked suggestion** fixing the number—appearing live in the open browser tabs with an `AI Agent` badge for the human author to Accept/Reject.
 
 ### Phase 5 — Real-World Dogfooding (`Global-Carbon-Emissions`)
-- Open a copy of the cleaned-up `Global-Carbon-Emissions` `.qmd` + `R/SCRIPTS/` project inside Vellum.
+- Open a copy of the cleaned-up `Global-Carbon-Emissions` `.qmd` + `R/SCRIPTS/` project inside FirstDraft.
 - Verify that slow data loading (`ALLPOPDATA.RDS`) caches cleanly while prose editing and figure tweaking stay snappy, and that Visual Mode is genuinely usable by a non-technical coauthor.
 
 ### Phase 6 — Porting to a Hosted Cloud Web App (Post-MVP Roadmap)
@@ -294,5 +294,5 @@ To ensure we ship a working, testable MVP quickly rather than getting bogged dow
 1. **Package Manager / Node Setup:** Standard **Node.js LTS + `pnpm`** installed locally so the monorepo (`apps/web`, `apps/server`, `packages/shared`) installs and runs cleanly.
 2. **Primary Target Languages in Sample Project:** **R-first** (`MainText.qmd` + `source("R/...")` + plot + inline computed value + `.bib`), paired with minimal **"Hello World" parity smoke tests for both R and Python** so multi-runtime execution is verified from day 1 and adding full Python chunks is trivial.
 3. **Default PDF Engine:** **Quarto + TinyTeX (LaTeX PDF)** as the default publication compile path (using the existing TinyTeX installation), with Quarto's built-in **Typst** available as an optional fast-draft preview toggle.
-4. **AI Agent Harness & Project-Scoped Chat:** Everything (manuscripts, scripts, data, outputs, and `.vellum/` metadata/cache) lives inside the self-contained project folder. Phase 4 delivers a straightforward **built-in Project Chat Sidebar** backed by the clean local REST/SSE Harness API, with an optional thin MCP server wrapper so external agents can also attach to a live Vellum room.
-5. **Version Control:** Hosted as a **private GitHub repository** (`mathewhauer/vellum`).
+4. **AI Agent Harness & Project-Scoped Chat:** Everything (manuscripts, scripts, data, outputs, and `.firstdraft/` metadata/cache) lives inside the self-contained project folder. Phase 4 delivers a straightforward **built-in Project Chat Sidebar** backed by the clean local REST/SSE Harness API, with an optional thin MCP server wrapper so external agents can also attach to a live FirstDraft room.
+5. **Version Control:** Hosted as a **private GitHub repository** (`mathewhauer/firstdraft`).

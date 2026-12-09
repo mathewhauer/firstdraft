@@ -1,11 +1,11 @@
 {
-  "name": "vellum",
+  "name": "firstdraft",
   "version": "0.1.0",
   "private": true,
   "description": "Multiplayer scientific manuscript authoring environment with executable R/Python reproducibility and an AI Agent Harness API",
   "scripts": {
-    "dev": "concurrently -n server,web -c cyan,magenta \"pnpm --filter @vellum/server dev\" \"pnpm --filter @vellum/web dev\"",
-    "build": "pnpm --filter @vellum/shared build && pnpm --filter @vellum/server build && pnpm --filter @vellum/web build",
+    "dev": "concurrently -n server,web -c cyan,magenta \"pnpm --filter @firstdraft/server dev\" \"pnpm --filter @firstdraft/web dev\"",
+    "build": "pnpm --filter @firstdraft/shared build && pnpm --filter @firstdraft/server build && pnpm --filter @firstdraft/web build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test"
   },

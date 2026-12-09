@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CodeChunkBlock, HealthResponse } from "./index.js";
 
-describe("@vellum/shared contracts", () => {
+describe("@firstdraft/shared contracts", () => {
   it("supports typed code chunk blocks for both R and Python", () => {
     const rChunk: CodeChunkBlock = {
       id: "blk-1",
@@ -9,7 +9,7 @@ describe("@vellum/shared contracts", () => {
       language: "r",
       label: "hello-r",
       options: { echo: true },
-      code: 'cat("Hello from Vellum (R)!\\n")',
+      code: 'cat("Hello from FirstDraft (R)!\\n")',
     };
     const pyChunk: CodeChunkBlock = {
       id: "blk-2",
@@ -17,7 +17,7 @@ describe("@vellum/shared contracts", () => {
       language: "python",
       label: "hello-python",
       options: { echo: true },
-      code: 'print("Hello from Vellum (Python)!")',
+      code: 'print("Hello from FirstDraft (Python)!")',
     };
 
     expect(rChunk.language).toBe("r");
@@ -27,7 +27,7 @@ describe("@vellum/shared contracts", () => {
   it("models HealthResponse with all expected runtimes", () => {
     const sample: HealthResponse = {
       status: "ok",
-      service: "vellum-server",
+      service: "firstdraft-server",
       version: "0.1.0",
       timestamp: new Date().toISOString(),
       platform: "win32",

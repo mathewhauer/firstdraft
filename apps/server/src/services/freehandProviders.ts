@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import { promisify } from "node:util";
-import type { AgentContextMessage } from "@vellum/shared";
+import type { AgentContextMessage } from "@firstdraft/shared";
 import { PROVIDER_DEFAULTS, type ResolvedAgentConfig } from "./freehandConfig.js";
 
 const execFileAsync = promisify(execFile);
@@ -20,7 +20,7 @@ export interface ProviderTurnResponse {
 }
 
 const SHELL_TOOL_DESCRIPTION =
-  "Run a shell command inside the active Vellum project directory. Use this single tool for reading/writing files, downloading data, running Rscript/Python scripts, compiling Quarto PDFs, or pruning .vellum/agent-context.json.";
+  "Run a shell command inside the active FirstDraft project directory. Use this single tool for reading/writing files, downloading data, running Rscript/Python scripts, compiling Quarto PDFs, or pruning .firstdraft/agent-context.json.";
 
 function parseTimeout(val: unknown): number | undefined {
   if (typeof val === "number" && Number.isFinite(val) && val > 0) {

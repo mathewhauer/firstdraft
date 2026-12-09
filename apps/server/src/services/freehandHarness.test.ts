@@ -10,13 +10,13 @@ describe("Freehand minimal agent harness", () => {
     const prompt = buildFreehandSystemPrompt({
       projectDir: "/tmp/my-paper",
       shellKind: "bash",
-      contextFileRelative: ".vellum/agent-context.json",
+      contextFileRelative: ".firstdraft/agent-context.json",
     });
 
     const words = prompt.trim().split(/\s+/).length;
     expect(words).toBeLessThan(230);
     expect(prompt).toContain("shell");
-    expect(prompt).toContain(".vellum/agent-context.json");
+    expect(prompt).toContain(".firstdraft/agent-context.json");
     expect(prompt).toContain("[meter:");
   });
 

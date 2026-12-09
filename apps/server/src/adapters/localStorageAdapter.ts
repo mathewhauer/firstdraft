@@ -1,11 +1,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { ProjectFileEntry, StorageAdapter } from "@vellum/shared";
+import type { ProjectFileEntry, StorageAdapter } from "@firstdraft/shared";
 
 const IGNORED_NAMES = new Set([
   ".git",
   ".quarto",
-  ".vellum",
+  ".firstdraft",
   "node_modules",
   ".Rproj.user",
   "__pycache__",

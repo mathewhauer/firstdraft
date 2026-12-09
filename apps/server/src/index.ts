@@ -21,7 +21,7 @@ import type {
   SaveFileRequest,
   SaveFileResponse,
   SmokeRuntime,
-} from "@vellum/shared";
+} from "@firstdraft/shared";
 import { loadServerConfig } from "./config.js";
 import {
   resolveAgentConfig,
@@ -78,7 +78,7 @@ app.get<{ Querystring: { refresh?: string } }>("/api/health", async (request): P
 
   return {
     status: coreReady ? "ok" : "degraded",
-    service: "vellum-server",
+    service: "firstdraft-server",
     version: "0.1.0",
     timestamp: new Date().toISOString(),
     platform: `${process.platform}-${process.arch}`,
@@ -519,7 +519,7 @@ const start = async () => {
   try {
     await app.listen({ port: config.port, host: config.host });
     app.log.info(
-      `Vellum server ready at http://${config.host}:${config.port} (project: ${projectManager.getActiveProjectDir()})`
+      `FirstDraft server ready at http://${config.host}:${config.port} (project: ${projectManager.getActiveProjectDir()})`
     );
   } catch (err) {
     app.log.error(err);

@@ -1,19 +1,19 @@
-# Vellum
+# FirstDraft
 
 **Multiplayer scientific manuscript authoring environment:** Overleaf's true simultaneous multiplayer + Quarto/RMarkdown's end-to-end executable R/Python reproducibility + a project-scoped AI Agent Harness & Chat Sidebar.
 
 ## Workspace Layout
 
 ```text
-vellum/
+firstdraft/
 ├── apps/
 │   ├── web/              # React 19 + Vite + TypeScript frontend
 │   └── server/           # Fastify Node/TS backend + LocalStorageAdapter + LocalProcessAdapter
 ├── packages/
 │   └── shared/           # Shared domain types, adapter contracts, & tests
 ├── sample-project/       # Self-contained sample manuscript (R-first + R/Python hello-world parity)
-├── VELLUM_SPEC.md        # Full vision, architecture, and phased implementation blueprint
-└── vellum.config.example.json
+├── FIRSTDRAFT_SPEC.md        # Full vision, architecture, and phased implementation blueprint
+└── firstdraft.config.example.json
 ```
 
 ## Quick Start
@@ -29,10 +29,10 @@ pnpm dev
 ## Useful Commands
 
 - `pnpm dev` — Run backend (`apps/server`) and frontend (`apps/web`) together
-- `pnpm build` — Build `@vellum/shared`, `@vellum/server`, and `@vellum/web`
+- `pnpm build` — Build `@firstdraft/shared`, `@firstdraft/server`, and `@firstdraft/web`
 - `pnpm typecheck` — Run TypeScript typechecking across all packages
 - `pnpm test` — Run unit tests across the workspace
 
 ## Documentation
 
-- **[VELLUM_SPEC.md](./VELLUM_SPEC.md)** — Product vision, block-CRDT architecture, pluggable local-to-cloud execution layer, AI Agent Harness API, and phased implementation plan.
+- **[FIRSTDRAFT_SPEC.md](./FIRSTDRAFT_SPEC.md)** — Product vision, block-CRDT architecture, pluggable local-to-cloud execution layer, AI Agent Harness API, and phased implementation plan.

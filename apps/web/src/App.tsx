@@ -57,7 +57,7 @@ import type {
   SmokeRuntime,
   SmokeTestResult,
   ToolchainInfo,
-} from "@vellum/shared";
+} from "@firstdraft/shared";
 import { AgentChatPanel } from "./components/AgentChatPanel";
 import { CodeEditor, type CodeEditorHandle } from "./components/CodeEditor";
 import { GitHubSyncModal } from "./components/GitHubSyncModal";
@@ -332,7 +332,7 @@ export function App() {
 
   const refreshHealth = useCallback(async (force = false) => {
     const res = await fetch(force ? "/api/health?refresh=1" : "/api/health");
-    if (!res.ok) throw new Error("Vellum server health check failed.");
+    if (!res.ok) throw new Error("FirstDraft server health check failed.");
     const data = (await res.json()) as HealthResponse;
     setHealth(data);
   }, []);
@@ -422,7 +422,7 @@ export function App() {
         refreshProjectsList(),
       ]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to connect to Vellum server.");
+      setError(err instanceof Error ? err.message : "Unable to connect to FirstDraft server.");
     }
   }, [loadWorkspaceForActiveProject, refreshHealth, refreshProjectsList]);
 
@@ -774,7 +774,7 @@ export function App() {
 
           <span className="ol-brand-pill">
             <span className="ol-brand-dot" aria-hidden="true" />
-            Vellum
+            FirstDraft
           </span>
         </div>
 
@@ -1528,7 +1528,7 @@ export function App() {
         <div className="ol-menu-inner">
           <div className="ol-menu-header">
             <strong id="ol-menu-title" style={{ fontSize: "14px" }}>
-              Vellum Project Menu
+              FirstDraft Project Menu
             </strong>
             <button
               type="button"
@@ -1918,7 +1918,7 @@ export function App() {
           </div>
           <div className="ol-modal-body">
             <p style={{ margin: 0, color: "var(--text-secondary)" }}>
-              Vellum is running locally on this workstation. Real-time Yjs multiplayer rooms and
+              FirstDraft is running locally on this workstation. Real-time Yjs multiplayer rooms and
               coauthor invite links will plug directly into this Share modal in the next phase.
             </p>
             <div className="ol-menu-field">

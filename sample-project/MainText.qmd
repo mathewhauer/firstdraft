@@ -1,12 +1,12 @@
 ---
-title: "Reproducible Collaborative Science with Vellum"
+title: "Reproducible Collaborative Science with FirstDraft"
 
 # To produce an anonymized/blinded peer-review version, set blinded to 1
 blinded: 0
 
 authors:
   - name: "Mathew E. Hauer"
-    thanks: "Center for Demography and Population Health, Florida State University. Correspondence: mehauer@fsu.edu."
+    thanks: "Correspondence: mehauer@fsu.edu."
     affiliation: "Center for Demography and Population Health, Florida State University"
   - name: "Coauthor Example"
     affiliation: "Interdisciplinary Research Lab"
@@ -17,11 +17,7 @@ keywords:
   - Collaborative Authoring
 
 abstract: |
-  Modern quantitative manuscripts rely on tight coupling between statistical code,
-  figures, inline statistics, and scholarly prose. Vellum combines Overleaf-style
-  collaborative authoring with end-to-end Quarto execution so every number, table,
-  and figure is computed directly from the manuscript source without sacrificing
-  classic journal-ready LaTeX typesetting.
+  Modern quantitative manuscripts rely on tight coupling between statistical code, figures, inline statistics, and scholarly prose. FirstDraft combines Overleaf-style collaborative authoring with end-to-end Quarto execution so every number, table, and figure is computed directly from the manuscript source without sacrificing classic journal-ready LaTeX typesetting.
 
 bibliography: references.bib
 format:
@@ -37,7 +33,7 @@ format:
 
 # Introduction
 
-Modern computational manuscripts combine prose, mathematics, and live statistical code [@knuth1984; @xie2015]. In Vellum, every inline statistic, table, and figure is computed directly from executable document chunks so prose and results never drift apart.
+Modern computational manuscripts combine prose, mathematics, and live statistical code [@knuth1984; @peng2011; @xie2015]. In FirstDraft, every inline statistic, table, and figure is computed directly from executable document chunks so prose and results never drift apart.
 
 ```{r}
 #| label: setup-data

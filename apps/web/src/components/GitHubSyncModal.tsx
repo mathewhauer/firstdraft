@@ -15,7 +15,7 @@ import type {
   GitActionResult,
   GitStatusResponse,
   ProjectsListResponse,
-} from "@vellum/shared";
+} from "@firstdraft/shared";
 
 interface GitHubSyncModalProps {
   dialogRef: React.RefObject<HTMLDialogElement | null>;
@@ -337,8 +337,8 @@ export function GitHubSyncModal({
             >
               <p style={{ margin: 0, fontSize: "13px" }}>
                 <strong>Built-in Sample Template:</strong> <code>sample-project/</code> lives inside
-                the Vellum app repository, so GitHub Sync is disabled here to prevent pushing to the
-                Vellum app repo.
+                the FirstDraft app repository, so GitHub Sync is disabled here to prevent pushing to the
+                FirstDraft app repo.
               </p>
               <p style={{ margin: 0, fontSize: "12.5px", color: "var(--text-secondary)" }}>
                 Create a standalone copy below to give this manuscript its own independent GitHub

@@ -1,13 +1,13 @@
 ---
-title: "Hello Vellum (R Parity Template)"
+title: "Hello FirstDraft (R Parity Template)"
 format: pdf
 ---
 
-Minimal "lorem ipsum" starter template verifying **R** execution inside Vellum.
+Minimal "lorem ipsum" starter template verifying **R** execution inside FirstDraft.
 
 ```{r}
 #| label: hello-r
-greeting <- "Hello from Vellum (R)!"
+greeting <- "Hello from FirstDraft (R)!"
 cat(greeting, "\n")
 values <- c(10, 20, 30, 40)
 cat("Mean value:", mean(values), "\n")

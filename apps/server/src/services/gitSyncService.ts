@@ -11,13 +11,13 @@ import type {
   GitPushRequest,
   GitStatusResponse,
   LinkRemoteRequest,
-} from "@vellum/shared";
+} from "@firstdraft/shared";
 import { REPO_ROOT } from "../config.js";
 
 const execFileAsync = promisify(execFile);
 
-const GITIGNORE_START = "# >>> Vellum Replication Defaults >>>";
-const GITIGNORE_END = "# <<< Vellum Replication Defaults <<<";
+const GITIGNORE_START = "# >>> FirstDraft Replication Defaults >>>";
+const GITIGNORE_END = "# <<< FirstDraft Replication Defaults <<<";
 
 interface CmdOutcome {
   ok: boolean;
@@ -49,7 +49,7 @@ async function execTool(
   }
 }
 
-export function isInsideVellumAppRepo(dirPath: string): boolean {
+export function isInsideFirstDraftAppRepo(dirPath: string): boolean {
   const resolved = path.resolve(dirPath);
   const rel = path.relative(REPO_ROOT, resolved);
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
@@ -58,7 +58,7 @@ export function isInsideVellumAppRepo(dirPath: string): boolean {
 export function buildAcademicGitignoreBlock(includePdf: boolean): string {
   const lines = [
     GITIGNORE_START,
-    ".vellum/",
+    ".firstdraft/",
     ".quarto/",
     "*_files/",
     "*_cache/",
@@ -216,7 +216,7 @@ export class GitSyncService {
       this.checkGhAuth(false),
     ]);
 
-    const nestedInsideParentRepo = isInsideVellumAppRepo(resolvedDir);
+    const nestedInsideParentRepo = isInsideFirstDraftAppRepo(resolvedDir);
     const isStandaloneRepo = !nestedInsideParentRepo && fs.existsSync(path.join(resolvedDir, ".git"));
     const includePdfInGit = detectIncludePdfFromGitignore(resolvedDir);
 
@@ -237,7 +237,7 @@ export class GitSyncService {
         changedFiles: [],
         includePdfInGit,
         notes:
-          "This built-in sample folder lives inside the Vellum app repository. Create a standalone copy to link and push its own GitHub replication repository.",
+          "This built-in sample folder lives inside the FirstDraft app repository. Create a standalone copy to link and push its own GitHub replication repository.",
       };
     }
 
@@ -286,7 +286,7 @@ export class GitSyncService {
   }
 
   public async setIncludePdf(projectDir: string, includePdf: boolean): Promise<GitActionResult> {
-    if (isInsideVellumAppRepo(projectDir)) {
+    if (isInsideFirstDraftAppRepo(projectDir)) {
       return {
         ok: false,
         message: "Cannot modify .gitignore inside the built-in sample project.",
@@ -312,7 +312,7 @@ export class GitSyncService {
     req: CreateGitHubRepoRequest
   ): Promise<GitActionResult> {
     const resolvedDir = path.resolve(projectDir);
-    if (isInsideVellumAppRepo(resolvedDir)) {
+    if (isInsideFirstDraftAppRepo(resolvedDir)) {
       return {
         ok: false,
         message: "Create a standalone project first before linking to GitHub.",
@@ -398,7 +398,7 @@ export class GitSyncService {
     req: LinkRemoteRequest
   ): Promise<GitActionResult> {
     const resolvedDir = path.resolve(projectDir);
-    if (isInsideVellumAppRepo(resolvedDir)) {
+    if (isInsideFirstDraftAppRepo(resolvedDir)) {
       return {
         ok: false,
         message: "Create a standalone project first before linking a remote.",
@@ -449,7 +449,7 @@ export class GitSyncService {
 
   public async push(projectDir: string, req: GitPushRequest): Promise<GitActionResult> {
     const resolvedDir = path.resolve(projectDir);
-    if (isInsideVellumAppRepo(resolvedDir)) {
+    if (isInsideFirstDraftAppRepo(resolvedDir)) {
       return {
         ok: false,
         message: "Refusing to push inside the built-in sample project.",
@@ -519,7 +519,7 @@ export class GitSyncService {
 
   public async pull(projectDir: string): Promise<GitActionResult> {
     const resolvedDir = path.resolve(projectDir);
-    if (isInsideVellumAppRepo(resolvedDir) || !fs.existsSync(path.join(resolvedDir, ".git"))) {
+    if (isInsideFirstDraftAppRepo(resolvedDir) || !fs.existsSync(path.join(resolvedDir, ".git"))) {
       return {
         ok: false,
         message: "Project is not a standalone Git repository.",

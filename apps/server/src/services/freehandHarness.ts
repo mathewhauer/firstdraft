@@ -11,7 +11,7 @@ import type {
   AgentStreamEvent,
   AgentToolCallRecord,
   HealthResponse,
-} from "@vellum/shared";
+} from "@firstdraft/shared";
 import { resolveAgentConfig, type ResolvedAgentConfig } from "./freehandConfig.js";
 import type { ProjectManager } from "./projectManager.js";
 import { invokeFreehandModel } from "./freehandProviders.js";
@@ -28,7 +28,7 @@ export function buildFreehandSystemPrompt(options: {
 }): string {
   // Minimalist Freehand prompt (~175 words): describes runtime, single shell tool, editable memory file, and meter.
   return [
-    `You are an autonomous research and coding agent inside Vellum, working directly in the active scientific manuscript project.`,
+    `You are an autonomous research and coding agent inside FirstDraft, working directly in the active scientific manuscript project.`,
     ``,
     `Runtime:`,
     `- Working directory: ${options.projectDir}`,
@@ -136,7 +136,7 @@ export class FreehandHarness {
   }
 
   public getContextFilePath(projectDir: string): string {
-    return path.join(projectDir, ".vellum", "agent-context.json");
+    return path.join(projectDir, ".firstdraft", "agent-context.json");
   }
 
   public async loadContext(projectDir: string): Promise<AgentContextFile> {
@@ -373,7 +373,7 @@ export class FreehandHarness {
   ): Promise<AgentContextFile> {
     if (!config.antigravityBinary) {
       throw new Error(
-        "Antigravity CLI (agy) was not found. Install it via `irm https://antigravity.google/cli/install.ps1 | iex` and restart Vellum."
+        "Antigravity CLI (agy) was not found. Install it via `irm https://antigravity.google/cli/install.ps1 | iex` and restart FirstDraft."
       );
     }
 
@@ -385,7 +385,7 @@ export class FreehandHarness {
     const effectivePrompt = ctx.antigravityConversationId
       ? userPrompt
       : [
-          `[Vellum Project Context: Working directory is ${projectDir}. Keep all files, scripts, and downloaded data inside this project folder. Rscript, quarto, python, uv, pdflatex, and git are on PATH. Run \`quarto render MainText.qmd --to pdf\` when compiling the manuscript.]`,
+          `[FirstDraft Project Context: Working directory is ${projectDir}. Keep all files, scripts, and downloaded data inside this project folder. Rscript, quarto, python, uv, pdflatex, and git are on PATH. Run \`quarto render MainText.qmd --to pdf\` when compiling the manuscript.]`,
           ``,
           userPrompt,
         ].join("\n");
@@ -698,7 +698,7 @@ export class FreehandHarness {
       const systemPrompt = buildFreehandSystemPrompt({
         projectDir,
         shellKind: shell.kind,
-        contextFileRelative: ".vellum/agent-context.json",
+        contextFileRelative: ".firstdraft/agent-context.json",
       });
 
       for (let round = 1; round <= MAX_AGENT_ROUNDS; round += 1) {
@@ -772,7 +772,7 @@ export class FreehandHarness {
           call.stderr = execRes.stderr;
           call.durationMs = execRes.durationMs;
 
-          // Reload context in case the shell command itself pruned .vellum/agent-context.json
+          // Reload context in case the shell command itself pruned .firstdraft/agent-context.json
           ctx = await this.loadContext(projectDir);
           ctx.meter.elapsedMs += execRes.durationMs;
           ctx.meter.contextTokensEstimate = estimateContextTokens(ctx.messages);

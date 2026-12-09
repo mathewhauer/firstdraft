@@ -10,7 +10,7 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import type { GitHubRepoSummary, ProjectsListResponse } from "@vellum/shared";
+import type { GitHubRepoSummary, ProjectsListResponse } from "@firstdraft/shared";
 
 interface ProjectsModalProps {
   dialogRef: React.RefObject<HTMLDialogElement | null>;
@@ -159,7 +159,7 @@ export function ProjectsModal({
     <dialog ref={dialogRef} className="ol-modal-dialog" aria-labelledby="projects-modal-title">
       <div className="ol-modal-inner">
         <div className="ol-modal-header">
-          <h2 id="projects-modal-title">Vellum Projects</h2>
+          <h2 id="projects-modal-title">FirstDraft Projects</h2>
           <div style={{ display: "flex", gap: "0.4rem" }}>
             <button
               type="button"
@@ -423,11 +423,11 @@ export function ProjectsModal({
               </div>
               <p style={{ margin: 0, fontSize: "12px", color: "var(--text-secondary)" }}>
                 Opens any existing folder on disk in place without copying files. If it already has
-                a <code>.git</code> folder, Vellum will detect its GitHub remote automatically.
+                a <code>.git</code> folder, FirstDraft will detect its GitHub remote automatically.
               </p>
               <div style={{ display: "flex", justifyContent: "flex-end" }}>
                 <button type="submit" className="ol-btn-primary" disabled={busy}>
-                  {busy ? "Opening…" : "Open Folder in Vellum"}
+                  {busy ? "Opening…" : "Open Folder in FirstDraft"}
                 </button>
               </div>
             </form>

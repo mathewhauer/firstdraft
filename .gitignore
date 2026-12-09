@@ -11,9 +11,12 @@ build/
 .env
 .env.local
 .env.*.local
+firstdraft.config.json
 vellum.config.json
 
-# Vellum runtime metadata & caches
+# FirstDraft runtime metadata & caches
+.firstdraft/
+**/.firstdraft/
 .vellum/
 **/.vellum/
 

@@ -1,5 +1,5 @@
 {
-  "name": "@vellum/server",
+  "name": "@firstdraft/server",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@fastify/cors": "^11.0.0",
-    "@vellum/shared": "workspace:*",
+    "@firstdraft/shared": "workspace:*",
     "fastify": "^5.2.2",
     "fflate": "^0.8.2"
   },
