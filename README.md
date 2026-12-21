@@ -4,7 +4,7 @@
 
 FirstDraft unifies **Overleaf-style collaborative manuscript editing**, **Quarto's end-to-end R/Python reproducibility**, and a **runtime-grounded AI agent harness**—keeping the executable `.qmd` scientific compendium as the single source of truth from first draft to submission.
 
-> **Status:** Working local-first MVP (used daily to author and compile real Quarto/LaTeX manuscripts). Released under the [MIT License](./LICENSE).
+> **Status:** Working local-first MVP (used daily to author and compile real Quarto/LaTeX manuscripts). Released under the [GNU AGPL-3.0 License](./LICENSE).
 
 ---
 
@@ -32,7 +32,7 @@ FirstDraft keeps **code, prose, collaboration, and AI verification** in one vert
 - **Simultaneous Multiplayer & Live Visual Mode:** Block-structured Yjs CRDT sync (`packages/shared` lossless `.qmd` ↔ Block AST parser/serializer) with simultaneous Source Mode (CodeMirror 6) and live-editable TipTap Visual Mode (locked executable code pills).
 - **Coauthor & AI Review Layer:** Yjs-anchored inline comments and non-destructive tracked suggestions (`authorId`, `isAgent`, `modelId`, `rationale`, one-click Accept/Reject).
 - **Two-Tier Reproducible Execution:** Content-hash per-chunk caching for fast prose edits + one-click **Verify Clean Build** emitting a machine-readable `reproducibility-receipt.json`.
-- **Grounded Verification Suite & Open MCP Server:** Read-only `/kernel/eval` snapshot inspection endpoint, standalone MIT-licensed MCP verification server, numerical drift / unit / clean-session verification agents, and an open verification benchmark suite.
+- **Grounded Verification Suite & Open MCP Server:** Read-only `/kernel/eval` snapshot inspection endpoint, standalone AGPL-3.0 MCP verification server, numerical drift / unit / clean-session verification agents, and an open verification benchmark suite.
 - **Hosted & Self-Hostable Deployment:** Docker Compose stack (`Postgres`/`S3` `StorageAdapter` + sandboxed Docker R/Python `ExecutionAdapter`) alongside zero-backend local execution.
 
 ---
@@ -82,7 +82,7 @@ firstdraft/
 ├── sample-project/                 # Self-contained sample Quarto manuscript (R + Python parity)
 ├── FIRSTDRAFT_SPEC.md              # Full architecture, CRDT spec, & phased roadmap
 ├── firstdraft.config.example.json  # Example AI provider & project configuration
-└── LICENSE                         # MIT License
+└── LICENSE                         # GNU AGPL-3.0 License
 ```
 
 ---
@@ -90,4 +90,4 @@ firstdraft/
 ## Documentation & License
 
 - **[FIRSTDRAFT_SPEC.md](./FIRSTDRAFT_SPEC.md)** — Full design specification, block-CRDT architecture, pluggable `StorageAdapter`/`ExecutionAdapter` interfaces, and AI verification harness design.
-- **License:** [MIT License](./LICENSE) — © 2026 Mathew E. Hauer.
+- **License:** [GNU AGPL-3.0 License](./LICENSE) — © 2026 Mathew E. Hauer.

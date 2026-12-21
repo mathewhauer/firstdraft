@@ -2,7 +2,7 @@
   "name": "firstdraft",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "description": "Multiplayer scientific manuscript authoring environment with executable R/Python reproducibility and an AI Agent Harness API",
   "scripts": {
     "dev": "concurrently -n server,web -c cyan,magenta \"pnpm --filter @firstdraft/server dev\" \"pnpm --filter @firstdraft/web dev\"",
